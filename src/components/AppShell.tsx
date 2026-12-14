@@ -15,14 +15,14 @@ interface AppShellProps {
   /** Overlays anchored to the bottom of the workspace, e.g. the timeline. */
   workspaceFooter?: ReactNode
   /** Detail panel / bottom sheet, already adapted to the layout. */
-  details: ReactNode
+  details?: ReactNode
 }
 
 export function AppShell({ route, layout, workspace, workspaceFooter, details }: AppShellProps) {
   const mobile = layout === 'mobile'
 
   return (
-    <div className={styles.shell} data-layout={layout}>
+    <div className={styles.shell} data-layout={layout} data-panel={details ? 'on' : 'off'}>
       {!mobile && (
         <header className={styles.topbar}>
           <a className={styles.brand} href="#/explore">

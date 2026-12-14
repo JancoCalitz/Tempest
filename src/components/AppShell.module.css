@@ -14,6 +14,13 @@
   background: var(--ink-0);
 }
 
+.shell[data-layout='desktop'][data-panel='off'] {
+  grid-template-columns: var(--rail-w) minmax(0, 1fr);
+  grid-template-areas:
+    'top top'
+    'rail work';
+}
+
 .shell[data-layout='tablet'] {
   grid-template-columns: var(--rail-w-compact) minmax(0, 1fr);
   grid-template-areas:
@@ -94,7 +101,7 @@
 }
 
 /* On mobile the sheet's collapsed peek sits at the bottom of the workspace. */
-.shell[data-layout='mobile'] .workspaceFooter {
+.shell[data-layout='mobile'][data-panel='on'] .workspaceFooter {
   inset: auto var(--space-3) calc(var(--sheet-peek) + var(--space-3));
 }
 

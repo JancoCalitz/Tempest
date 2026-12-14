@@ -61,3 +61,42 @@ describe('Timeline', () => {
     expect(screen.queryByRole('region', { name: 'Timeline' })).not.toBeInTheDocument()
   })
 })
+
+describe('Sections', () => {
+  afterEach(() => {
+    window.location.hash = ''
+  })
+
+  it('Explore shows the location panel with honest empty states', () => {
+    render(<App />)
+    const panel = screen.getByRole('complementary', { name: 'Location' })
+    expect(within(panel).getByRole('heading', { name: 'No location selected' })).toBeInTheDocument()
+    expect(within(panel).getByRole('heading', { name: 'Saved places' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Globe not connected' })).toBeInTheDocument()
+  })
+
+  it('Radar separates observed and model layers, all unavailable', async () => {
+    render(<App />)
+    await goTo('#/radar')
+    const panel = screen.getByRole('complementary', { name: 'Layers' })
+    expect(within(panel).getByRole('heading', { name: 'Observed' })).toBeInTheDocument()
+    expect(within(panel).getByRole('heading', { name: 'Model forecast' })).toBeInTheDocument()
+    const switches = within(panel).getAllByRole('switch')
+    expect(switches.length).toBeGreaterThan(0)
+    switches.forEach((s) => expect(s).toBeDisabled())
+    expect(within(panel).getByRole('switch', { name: 'Precipitation radar' })).toHaveAccessibleDescription(
+      'Not connected',
+    )
+  })
+
+  it.each([
+    ['#/forecasts', 'Choose a location'],
+    ['#/lab', 'No models compared'],
+    ['#/insights', 'No history loaded'],
+  ])('%s is full width with its empty state', async (hash, heading) => {
+    render(<App />)
+    await goTo(hash)
+    expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument()
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
+  })
+})
