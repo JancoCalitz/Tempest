@@ -1,0 +1,45 @@
+// Sea conditions for one place: Open-Meteo's marine model for waves, swell,
+// currents, sea temperature and sea level, and its weather model for the
+// wind over the nearest sea cell. Canonical units: m, s, °, km/h, °C.
+// null means the provider had no value, never zero or calm.
+
+import type { DataSource } from './weather'
+
+export interface MarineHour {
+  time: Date
+  /** Significant height of all waves (wind sea and swell), m. */
+  waveHeight: number | null
+  /** Direction the waves come from, °. */
+  waveDirection: number | null
+  /** Mean period of all waves, s. */
+  wavePeriod: number | null
+  swellHeight: number | null
+  swellDirection: number | null
+  swellPeriod: number | null
+  /** Height of the locally wind-driven waves, m. */
+  windWaveHeight: number | null
+  seaTemperature: number | null
+  /** Sea level relative to mean sea level, m: tides plus surge, approximate. */
+  seaLevel: number | null
+  /** Surface current, km/h, and the direction it flows towards, °. */
+  currentSpeed: number | null
+  currentDirection: number | null
+  /** Mean wind 10 m above the sea, km/h, from the direction given. */
+  wind: number | null
+  gusts: number | null
+  windDirection: number | null
+  /** m */
+  visibility: number | null
+  weatherCode: number | null
+}
+
+export interface MarineForecast {
+  /** Grid cell the marine model used, or null when it has no sea here. */
+  seaPoint: { lat: number; lon: number } | null
+  /** Sea cell the weather model used for the wind. */
+  windPoint: { lat: number; lon: number }
+  /** Distance from the chosen point to the marine cell, km. */
+  distanceKm: number | null
+  hours: MarineHour[]
+  source: DataSource
+}
