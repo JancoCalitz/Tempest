@@ -3,7 +3,6 @@ import type { Route } from '../app/routes'
 import type { Layout } from '../app/useLayout'
 import { NavRail } from './NavRail'
 import { SearchField } from '../features/search/SearchField'
-import type { Place } from '../types/weather'
 import { TempestMark } from './icons'
 import { UtcClock } from './UtcClock'
 import styles from './AppShell.module.css'
@@ -17,8 +16,6 @@ interface AppShellProps {
   workspaceFooter?: ReactNode
   /** Detail panel / bottom sheet, already adapted to the layout. */
   details?: ReactNode
-  /** Called when a place is chosen from search. */
-  onPlaceChosen?: (place: Place) => void
 }
 
 export function AppShell({
@@ -27,7 +24,6 @@ export function AppShell({
   workspace,
   workspaceFooter,
   details,
-  onPlaceChosen,
 }: AppShellProps) {
   const mobile = layout === 'mobile'
 
@@ -39,7 +35,7 @@ export function AppShell({
             <TempestMark />
             <span>Tempest</span>
           </a>
-          <SearchField onChosen={onPlaceChosen} />
+          <SearchField />
           <div className={styles.topbarEnd}>
             <UtcClock />
           </div>
@@ -57,7 +53,7 @@ export function AppShell({
         {workspace}
         {mobile && (
           <div className={styles.floatingSearch}>
-            <SearchField floating onChosen={onPlaceChosen} />
+            <SearchField floating />
           </div>
         )}
         {workspaceFooter && <div className={styles.workspaceFooter}>{workspaceFooter}</div>}

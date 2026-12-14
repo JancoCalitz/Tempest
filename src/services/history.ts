@@ -36,11 +36,9 @@ export function clearHistoryCache() {
   verificationCache.clear()
 }
 
-/** ERA5 cells are 0.25° apart; asking for the nearest cell makes requests for one cell repeatable. */
-export function era5Cell(lat: number, lon: number): { lat: number; lon: number } {
-  const snap = (v: number) => Math.round(v * 4) / 4
-  return { lat: snap(lat), lon: snap(lon) }
-}
+// ERA5 requests use Open-Meteo's default cell selection, which prefers a land
+// cell of similar elevation. The plain nearest cell can be sea for a coastal
+// place (Cape Town's is in False Bay), which would misstate its climate.
 
 function grid(body: Json): GridPoint {
   const elevation = num(body.elevation)
@@ -54,15 +52,13 @@ function grid(body: Json): GridPoint {
 // ------------------------------------------------------------- daily ERA5
 
 export function era5DailyUrl(lat: number, lon: number, start: string, end: string): string {
-  const cell = era5Cell(lat, lon)
   const params = new URLSearchParams({
-    latitude: cell.lat.toFixed(2),
-    longitude: cell.lon.toFixed(2),
+    latitude: lat.toFixed(4),
+    longitude: lon.toFixed(4),
     start_date: start,
     end_date: end,
     daily: 'temperature_2m_mean,precipitation_sum',
     models: 'era5',
-    cell_selection: 'nearest',
     timezone: 'auto',
   })
   return `${ARCHIVE_URL}?${params}`
@@ -126,15 +122,13 @@ export function previousRunsUrl(lat: number, lon: number, start: string, end: st
 }
 
 export function era5HourlyUrl(lat: number, lon: number, start: string, end: string): string {
-  const cell = era5Cell(lat, lon)
   const params = new URLSearchParams({
-    latitude: cell.lat.toFixed(2),
-    longitude: cell.lon.toFixed(2),
+    latitude: lat.toFixed(4),
+    longitude: lon.toFixed(4),
     hourly: 'temperature_2m',
     start_date: start,
     end_date: end,
     models: 'era5',
-    cell_selection: 'nearest',
     timezone: 'auto',
     timeformat: 'unixtime',
   })

@@ -14,7 +14,7 @@ import { TimelineBar } from './features/timeline/TimelineBar'
 import { ExplorePanel, ExploreSummary } from './features/explore/Explore'
 import { ForecastsWorkspace } from './features/forecasts/Forecasts'
 import { LabWorkspace } from './features/models/Lab'
-import { InsightsWorkspace } from './features/placeholders'
+import { InsightsWorkspace } from './features/insights/Insights'
 import { LayersProvider } from './features/layers/LayersProvider'
 import { GlobeView } from './features/globe/GlobeView'
 import { RadarPanel, RadarSummary } from './features/radar/Radar'
@@ -61,7 +61,7 @@ export default function App() {
 }
 
 function Tempest() {
-  const [route, navigate] = useHashRoute()
+  const [route] = useHashRoute()
   const layout = useLayout()
   const section = SECTIONS[route]
   const { selected } = useSelection()
@@ -72,10 +72,6 @@ function Tempest() {
       layout={layout}
       workspace={section.workspace}
       workspaceFooter={section.timeline ? <TimelineBar /> : undefined}
-      // Sections without a globe or location view jump to Explore so the choice is visible.
-      onPlaceChosen={() => {
-        if (route === 'insights') navigate('explore')
-      }}
       details={
         section.panel && (
           // key: reset drawer/sheet state when switching sections
