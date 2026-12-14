@@ -10,6 +10,7 @@ import {
   isDaylight,
   isMarineWarning,
   loadLimits,
+  openSea,
   saveLimits,
   tideTurns,
   windows,
@@ -78,6 +79,8 @@ describe('limits storage', () => {
   it('falls back per limit for missing or out-of-range values', () => {
     const store = { getItem: () => JSON.stringify({ wind: 30, gusts: 9999, waveHeight: 'x', daylightOnly: false }) }
     expect(loadLimits(store)).toEqual({ ...DEFAULT_LIMITS, wind: 30, daylightOnly: false })
+    expect(loadLimits({ getItem: () => JSON.stringify({ rangeKm: 40 }) }).rangeKm).toBe(40)
+    expect(loadLimits({ getItem: () => JSON.stringify({ rangeKm: 33 }) }).rangeKm).toBe(20)
     expect(loadLimits({ getItem: () => '{bad' })).toEqual(DEFAULT_LIMITS)
     expect(loadLimits(undefined)).toEqual(DEFAULT_LIMITS)
   })
@@ -110,6 +113,7 @@ describe('checkHour', () => {
     const c = checkHour(hour(10, { wind: 30, waveHeight: 2, wavePeriod: 5 }), DEFAULT_LIMITS, DAYS, [])
     expect(c.status).toBe('outside')
     expect(c.reasons.map((r) => r.kind)).toEqual(['wind', 'waves', 'period'])
+    expect(c.reasons[1]).toMatchObject({ where: 'coast' })
   })
 
   it('counts darkness only when daylight-only is on', () => {
@@ -134,6 +138,40 @@ describe('checkHour', () => {
 
   it('can switch the period limit off', () => {
     expect(checkHour(hour(10, { wavePeriod: null }), { ...DEFAULT_LIMITS, minPeriod: 0 }, DAYS, []).status).toBe('within')
+  })
+})
+
+describe('open sea', () => {
+  const sample = (ringKm: number, heights: (number | null)[]) => ({
+    ringKm,
+    bearing: 90,
+    point: { lat: 0, lon: 0 },
+    waveHeight: heights,
+    wavePeriod: heights.map(() => 5),
+    waveDirection: heights.map(() => 100),
+  })
+
+  it('takes the roughest point within range', () => {
+    const rings = [sample(10, [1.0]), sample(20, [1.6]), sample(40, [2.5])]
+    expect(openSea(rings, 0, 20)).toMatchObject({ waveHeight: 1.6, ringKm: 20 })
+    expect(openSea(rings, 0, 40)).toMatchObject({ waveHeight: 2.5 })
+    expect(openSea([sample(40, [2])], 0, 20)).toBe('none')
+    expect(openSea([sample(10, [null])], 0, 20)).toBe('missing')
+  })
+
+  it('breaks the wave and period limits offshore even when the coast is calm', () => {
+    const c = checkHour(hour(10), DEFAULT_LIMITS, DAYS, [], openSea([sample(20, Array(24).fill(1.9))], 10, 20))
+    expect(c.status).toBe('outside')
+    expect(c.reasons).toEqual([
+      { kind: 'waves', value: 1.9, limit: 1.5, where: 'offshore' },
+      { kind: 'period', value: 5, limit: 6, where: 'offshore' },
+    ])
+  })
+
+  it('cannot pass an hour whose open-sea values are missing', () => {
+    const c = checkHour(hour(10), DEFAULT_LIMITS, DAYS, [], 'missing')
+    expect(c.status).toBe('unknown')
+    expect(c.missing).toEqual(['offshore'])
   })
 })
 

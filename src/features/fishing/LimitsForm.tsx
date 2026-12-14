@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import { useUnits } from '../../app/unitsContext'
 import { Button } from '../../components/Button'
 import { UNIT_LABELS, convertWaveHeight, convertWind, waveUnit, type UnitPreferences } from '../../utils/units'
-import { DEFAULT_LIMITS, LIMIT_RANGES, type FishingLimits } from './fishingRules'
+import { DEFAULT_LIMITS, LIMIT_RANGES, RANGES_KM, type FishingLimits, type RangeKm } from './fishingRules'
 import styles from './Fishing.module.css'
 
 type NumberKey = keyof typeof LIMIT_RANGES
@@ -54,6 +54,7 @@ const round = (v: number, digits: number) => Number(v.toFixed(digits))
 /** The user's own limits, in their units. Saved in this browser only. */
 export function LimitsForm({ limits, onChange }: { limits: FishingLimits; onChange: (l: FishingLimits) => void }) {
   const { units } = useUnits()
+  const rangeId = useId()
   const isDefault = JSON.stringify(limits) === JSON.stringify(DEFAULT_LIMITS)
   return (
     <div className={styles.limits}>
@@ -65,6 +66,27 @@ export function LimitsForm({ limits, onChange }: { limits: FishingLimits; onChan
         {FIELDS.map((f) => (
           <LimitField key={`${f.key}:${units.wind}:${units.precipitation}`} spec={f} limits={limits} units={units} onChange={onChange} />
         ))}
+      </div>
+      <div className={styles.field}>
+        <label htmlFor={rangeId}>How far out you go</label>
+        <div className={styles.inputRow}>
+          <select
+            id={rangeId}
+            className={styles.input}
+            value={limits.rangeKm}
+            aria-describedby={`${rangeId}-hint`}
+            onChange={(e) => onChange({ ...limits, rangeKm: Number(e.target.value) as RangeKm })}
+          >
+            {RANGES_KM.map((km) => (
+              <option key={km} value={km}>
+                {km} km
+              </option>
+            ))}
+          </select>
+        </div>
+        <p id={`${rangeId}-hint`} className={styles.hint}>
+          Wave limits are checked against the roughest open sea within this distance, as well as at the coast.
+        </p>
       </div>
       <label className={styles.check}>
         <input

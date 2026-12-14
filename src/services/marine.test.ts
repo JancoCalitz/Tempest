@@ -1,5 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MARINE_HOURS, clearMarineCache, distanceKm, fetchMarine, marineUrl, parseMarine, seaWindUrl } from './marine'
+import {
+  MARINE_HOURS,
+  OFFSHORE_RINGS,
+  clearMarineCache,
+  distanceKm,
+  fetchMarine,
+  marineUrl,
+  offsetPoint,
+  offshoreRing,
+  offshoreUrl,
+  parseMarine,
+  parseOffshore,
+  seaWindUrl,
+} from './marine'
 
 const T0 = Date.UTC(2026, 11, 14, 9) / 1000
 const times = (n: number, from = 0) => Array.from({ length: n }, (_, h) => T0 + (h + from) * 3600)
@@ -90,13 +103,52 @@ describe('parseMarine', () => {
   })
 })
 
+/** One ring response: land (empty) to the north, open sea elsewhere. */
+function ringBody(at = { lat: -34.19, lon: 18.43 }) {
+  return offshoreRing(at).map((r) => ({
+    latitude: r.lat,
+    longitude: r.lon,
+    hourly: {
+      time: times(3),
+      wave_height: r.bearing === 0 ? [null, null, null] : [r.ringKm / 10, r.ringKm / 10, null],
+      wave_period: [8, 8, 8],
+      wave_direction: [200, 200, 200],
+    },
+  }))
+}
+
+describe('offshore ring', () => {
+  it('samples eight bearings on each ring, on land as well as sea', () => {
+    const ring = offshoreRing({ lat: -34.4, lon: 20.84 })
+    expect(ring).toHaveLength(OFFSHORE_RINGS.length * 8)
+    expect(distanceKm({ lat: -34.4, lon: 20.84 }, ring[2])).toBeCloseTo(10, 0)
+    expect(new URL(offshoreUrl({ lat: -34.4, lon: 20.84 })).searchParams.get('cell_selection')).toBe('nearest')
+    expect(offsetPoint({ lat: 0, lon: 179.95 }, 20, 90).lon).toBeLessThan(-179)
+  })
+
+  it('drops land points and aligns values by time', () => {
+    const t = times(3).map((x) => new Date(x * 1000))
+    const samples = parseOffshore(ringBody(), { lat: -34.19, lon: 18.43 }, t)
+    expect(samples).toHaveLength(OFFSHORE_RINGS.length * 7)
+    expect(samples.find((s) => s.ringKm === 40)?.waveHeight).toEqual([4, 4, null])
+  })
+
+  it('rejects a response with the wrong number of points', () => {
+    expect(() => parseOffshore([], { lat: 0, lon: 0 }, [])).toThrow(/offshore points/)
+  })
+})
+
 describe('fetchMarine', () => {
-  it('loads both responses once, then serves the cache', async () => {
-    fetchMock.mockImplementation(async (url) => respond(String(url).includes('marine-api') ? marineBody() : windBody()))
+  it('loads the three responses once, then serves the cache', async () => {
+    fetchMock.mockImplementation(async (url) => {
+      const u = String(url)
+      return respond(u.includes('cell_selection=nearest') ? ringBody() : u.includes('marine-api') ? marineBody() : windBody())
+    })
     const a = await fetchMarine(-34.19, 18.43)
     await fetchMarine(-34.19, 18.43)
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
     expect(a.hours[2].wind).toBe(18)
+    expect(a.offshore.length).toBeGreaterThan(0)
   })
 })
 

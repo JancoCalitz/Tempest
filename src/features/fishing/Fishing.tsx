@@ -33,12 +33,14 @@ import {
   checkHour,
   isMarineWarning,
   loadLimits,
+  openSea,
   saveLimits,
   tideTurns,
   windows,
   type FishingLimits,
   type HourCheck,
   type HourStatus,
+  type OpenSea,
   type Reason,
 } from './fishingRules'
 import styles from './Fishing.module.css'
@@ -187,10 +189,12 @@ function SeaPage({ place, forecast, marine }: { place: Place; forecast: Forecast
 
   // From the current hour on.
   const hours = useMemo(() => marine.hours.filter((h) => h.time.getTime() > now.getTime() - 3_600_000), [marine, now])
-  const checks = useMemo(
-    () => hours.map((h) => checkHour(h, limits, forecast.daily, alerts)),
-    [hours, limits, forecast.daily, alerts],
-  )
+  const checks = useMemo(() => {
+    const start = marine.hours.length - hours.length
+    return hours.map((h, k) =>
+      checkHour(h, limits, forecast.daily, alerts, openSea(marine.offshore, start + k, limits.rangeKm)),
+    )
+  }, [marine, hours, limits, forecast.daily, alerts])
   const spans = useMemo(() => windows(checks), [checks])
   const tides = useMemo(() => tideTurns(hours), [hours])
   const [picked, setPicked] = useState<number | null>(null)
@@ -241,11 +245,11 @@ function SeaPage({ place, forecast, marine }: { place: Place; forecast: Forecast
           )}
         </p>
         <HourStrip checks={checks} selected={selectedIndex} onSelect={setPicked} tz={tz} now={now} units={units} />
-        {current && <HourDetail check={current} units={units} when={when} />}
+        {current && <HourDetail check={current} units={units} when={when} rangeKm={limits.rangeKm} />}
         <details className={styles.tableToggle}>
           <summary>Table: hour by hour</summary>
           <div className={styles.scroll} {...scrollRegion('Hour-by-hour sea conditions')}>
-            <HourTable checks={checks} units={units} when={when} />
+            <HourTable checks={checks} units={units} when={when} rangeKm={limits.rangeKm} />
           </div>
         </details>
       </section>
@@ -295,6 +299,12 @@ function SeaPage({ place, forecast, marine }: { place: Place; forecast: Forecast
               </strong>
             )}{' '}
             Wind is from the weather model’s nearest sea cell ({formatLatLon(marine.windPoint)}).
+          </p>
+          <p>
+            The sea forecast point is the nearest sea cell, which in a bay or behind a headland can be much calmer than
+            the open sea a boat heads into. Tempest also samples the sea 10, 20 and 40 km out in eight directions, and
+            checks your wave limits against the roughest of those within the distance you go, as well as at the coast.
+            {marine.offshore.length === 0 && <strong className={styles.far}> No open-sea points were found around this spot, so only the coastal cell is checked.</strong>}
           </p>
           <p>
             Wave models work on cells several kilometres wide. They do not resolve harbour mouths, river bars, reefs or
@@ -454,7 +464,8 @@ function HourStrip({
   )
 }
 
-function reasonText(r: Reason, units: UnitPreferences): string {
+function reasonText(r: Reason, units: UnitPreferences, rangeKm: number): string {
+  const where = (w: 'coast' | 'offshore') => (w === 'coast' ? 'at the coast' : `within ${rangeKm} km out`)
   switch (r.kind) {
     case 'warning':
       return `SAWS ${r.event} warning in force`
@@ -463,9 +474,9 @@ function reasonText(r: Reason, units: UnitPreferences): string {
     case 'gusts':
       return `Gusts ${formatWind(r.value, units.wind)}, above your ${formatWind(r.limit, units.wind)}`
     case 'waves':
-      return `Waves ${formatWaveHeight(r.value, units)}, above your ${formatWaveHeight(r.limit, units)}`
+      return `Waves ${formatWaveHeight(r.value, units)} ${where(r.where)}, above your ${formatWaveHeight(r.limit, units)}`
     case 'period':
-      return `Wave period ${r.value.toFixed(0)} s, shorter than your ${r.limit} s`
+      return `Wave period ${r.value.toFixed(0)} s ${where(r.where)}, shorter than your ${r.limit} s`
     case 'dark':
       return 'Before sunrise or after sunset'
   }
@@ -474,21 +485,32 @@ function reasonText(r: Reason, units: UnitPreferences): string {
 const MISSING_TEXT: Record<HourCheck['missing'][number], string> = {
   wind: 'wind',
   gusts: 'gusts',
-  waves: 'wave height',
+  waves: 'wave height at the coast',
   period: 'wave period',
+  offshore: 'open-sea waves',
   daylight: 'sunrise and sunset',
 }
 
 const seconds = (v: number | null) => (v === null ? NO_DATA : `${v.toFixed(0)} s`)
 const from = (deg: number | null) => (deg === null ? '' : ` from ${compassPoint(deg)}`)
 
+const BEARING_TEXT = (deg: number) => compassPoint(deg)
+
+function openText(open: OpenSea | 'none' | 'missing', units: UnitPreferences): string {
+  if (open === 'none') return 'No open sea in range'
+  if (open === 'missing') return NO_DATA
+  return `${formatWaveHeight(open.waveHeight, units)} · ${seconds(open.wavePeriod)}${from(open.waveDirection)}`
+}
+
 function HourDetail({
   check,
   units,
   when,
+  rangeKm,
 }: {
   check: HourCheck
   units: UnitPreferences
+  rangeKm: number
   when: (d: Date) => string
 }) {
   const h: MarineHour = check.hour
@@ -501,7 +523,7 @@ function HourDetail({
       {check.reasons.length > 0 && (
         <ul className={styles.reasons}>
           {check.reasons.map((r, i) => (
-            <li key={i}>{reasonText(r, units)}</li>
+            <li key={i}>{reasonText(r, units, rangeKm)}</li>
           ))}
         </ul>
       )}
@@ -521,7 +543,19 @@ function HourDetail({
           <dd className={styles.mono}>{formatWind(h.gusts, units.wind)}</dd>
         </div>
         <div>
-          <dt>Waves (significant)</dt>
+          <dt>Open sea, roughest within {rangeKm} km</dt>
+          <dd className={styles.mono}>
+            {openText(check.open, units)}
+            {typeof check.open === 'object' && (
+              <span className={styles.muted}>
+                {' '}
+                ({check.open.ringKm} km {BEARING_TEXT(check.open.bearing)})
+              </span>
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt>Waves at the coast</dt>
           <dd className={styles.mono}>
             {formatWaveHeight(h.waveHeight, units)} · {seconds(h.wavePeriod)}
             {from(h.waveDirection)}
@@ -560,7 +594,17 @@ function HourDetail({
   )
 }
 
-function HourTable({ checks, units, when }: { checks: HourCheck[]; units: UnitPreferences; when: (d: Date) => string }) {
+function HourTable({
+  checks,
+  units,
+  when,
+  rangeKm,
+}: {
+  checks: HourCheck[]
+  units: UnitPreferences
+  when: (d: Date) => string
+  rangeKm: number
+}) {
   return (
     <table className={styles.table}>
       <caption className="visually-hidden">Sea conditions and your limits, hour by hour</caption>
@@ -569,7 +613,8 @@ function HourTable({ checks, units, when }: { checks: HourCheck[]; units: UnitPr
           <th scope="col">Time</th>
           <th scope="col">Your limits</th>
           <th scope="col">Wind / gusts</th>
-          <th scope="col">Waves</th>
+          <th scope="col">Open sea ≤ {rangeKm} km</th>
+          <th scope="col">Waves at the coast</th>
           <th scope="col">Swell</th>
           <th scope="col">Why</th>
         </tr>
@@ -585,6 +630,7 @@ function HourTable({ checks, units, when }: { checks: HourCheck[]; units: UnitPr
               {formatWind(c.hour.wind, units.wind, false)} / {formatWind(c.hour.gusts, units.wind)}
               {from(c.hour.windDirection)}
             </td>
+            <td className={styles.mono}>{openText(c.open, units)}</td>
             <td className={styles.mono}>
               {formatWaveHeight(c.hour.waveHeight, units)} · {seconds(c.hour.wavePeriod)}
             </td>
@@ -592,7 +638,7 @@ function HourTable({ checks, units, when }: { checks: HourCheck[]; units: UnitPr
               {formatWaveHeight(c.hour.swellHeight, units)} · {seconds(c.hour.swellPeriod)}
               {from(c.hour.swellDirection)}
             </td>
-            <td className={styles.why}>{c.reasons.map((r) => reasonText(r, units)).join('; ') || '—'}</td>
+            <td className={styles.why}>{c.reasons.map((r) => reasonText(r, units, rangeKm)).join('; ') || '—'}</td>
           </tr>
         ))}
       </tbody>
