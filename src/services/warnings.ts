@@ -12,8 +12,9 @@ import { abortError, withTimeout } from './http'
 // - Canada: MSC GeoMet OGC API, https://api.weather.gc.ca/ (Open Government Licence – Canada)
 // - Germany: DWD GeoServer WFS, https://maps.dwd.de/ (GeoNutzV, source attribution)
 // - South Africa: SAWS CAP feed (public domain). It blocks browser requests,
-//   so the deploy workflow copies it every 15–30 minutes into
-//   data/saws-warnings.json, published with the site (see build/sawsWarnings.ts).
+//   so Tempest reads it through its own relay (relay/, a Cloudflare Worker)
+//   when the app asks, and falls back to data/saws-warnings.json, a copy the
+//   deploy workflow publishes with the site (see build/sawsWarnings.ts).
 //
 // Other services (MeteoAlarm, WMO feeds) do not allow browser requests either.
 
@@ -45,9 +46,20 @@ export const WARNING_SOURCES: Record<WarningSourceId, WarningSource> = {
     authority: 'South African Weather Service',
     coverage: 'South Africa, by warning area',
     link: 'https://www.weathersa.co.za/',
-    attribution: 'Public domain. Tempest copies the SAWS feed every 15–30 minutes, so it can lag behind SAWS',
+    attribution: '', // set below: it depends on whether the relay is configured
   },
 }
+
+/**
+ * Tempest's SAWS relay (relay/, a Cloudflare Worker): reads the feed when the
+ * app asks, at most about two minutes old. Empty until it is deployed; the
+ * copy published with the site is then the only source.
+ */
+export const SAWS_RELAY_URL: string = ''
+
+WARNING_SOURCES.saws.attribution = SAWS_RELAY_URL
+  ? 'Public domain. Tempest reads the SAWS feed when you open a page (at most a few minutes old); if that fails, it uses a copy that can be older'
+  : 'Public domain. Tempest uses a copy of the SAWS feed that GitHub refreshes every 15 minutes at best, so it can lag behind SAWS'
 
 /** Where to find a national service when no feed is connected. */
 export const WMO_MEMBERS_URL = 'https://community.wmo.int/en/members'
@@ -405,6 +417,8 @@ export function sawsUrl(): string {
 export interface SawsCopy {
   retrievedAt: Date
   alerts: SawsCopyAlert[]
+  /** Read live through the relay, or from the copy published with the site. */
+  via: 'relay' | 'copy'
 }
 
 export interface SawsCopyAlert {
@@ -473,7 +487,7 @@ export function parseSawsCopy(body: Json, now = new Date()): SawsCopy {
       },
     ]
   })
-  return { retrievedAt, alerts }
+  return { retrievedAt, alerts, via: 'copy' }
 }
 
 /**
@@ -522,30 +536,50 @@ export function sawsAlertsAt(copy: SawsCopy, lat: number, lon: number): Official
   }))
 }
 
-/** The published copy of SAWS warnings (same origin, never from the HTTP cache). */
-export async function fetchSawsCopy(signal?: AbortSignal): Promise<SawsCopy> {
-  const limit = withTimeout(signal, TIMEOUT_MS)
+async function readSawsJson(url: string, what: string, signal: AbortSignal | undefined, timeoutMs: number): Promise<SawsCopy> {
+  const limit = withTimeout(signal, timeoutMs)
   try {
     let response: Response
     try {
-      response = await fetch(sawsUrl(), { signal: limit.signal, cache: 'no-store' })
+      response = await fetch(url, { signal: limit.signal, cache: 'no-store' })
     } catch {
       if (signal?.aborted) throw abortError()
-      throw new WeatherServiceError('network', `Could not load ${SAWS_COPY}.`)
+      throw new WeatherServiceError('network', `Could not load ${what}.`)
     }
-    if (!response.ok) throw new WeatherServiceError('provider', `${SAWS_COPY} is unavailable (HTTP ${response.status}).`)
+    if (!response.ok) throw new WeatherServiceError('provider', `${what} is unavailable (HTTP ${response.status}).`)
     let body: unknown
     try {
       body = await response.json()
     } catch {
       if (signal?.aborted) throw abortError()
-      throw new WeatherServiceError('invalid-response', `${SAWS_COPY} could not be read.`)
+      throw new WeatherServiceError('invalid-response', `${what} could not be read.`)
     }
-    if (!isObject(body)) throw new WeatherServiceError('invalid-response', `${SAWS_COPY} could not be read.`)
+    if (!isObject(body)) throw new WeatherServiceError('invalid-response', `${what} could not be read.`)
     return parseSawsCopy(body)
   } finally {
     limit.done()
   }
+}
+
+/** How long the relay gets before the published copy is used instead. */
+export const SAWS_RELAY_TIMEOUT_MS = 8_000
+
+/**
+ * SAWS warnings: live through the relay when it is configured and answers,
+ * otherwise the copy published with the site. Each is validated the same way;
+ * a failed or stale answer is an error, never "no warnings".
+ */
+export async function fetchSawsCopy(signal?: AbortSignal, relayUrl: string = SAWS_RELAY_URL): Promise<SawsCopy> {
+  if (relayUrl) {
+    try {
+      const live = await readSawsJson(relayUrl, 'the SAWS relay', signal, SAWS_RELAY_TIMEOUT_MS)
+      return { ...live, via: 'relay' }
+    } catch (err) {
+      if (signal?.aborted) throw err
+      // Fall through to the published copy.
+    }
+  }
+  return readSawsJson(sawsUrl(), SAWS_COPY, signal, TIMEOUT_MS)
 }
 
 export function clearWarningsCache() {

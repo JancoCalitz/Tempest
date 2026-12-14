@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { current, decodeXml, gather, parseCap, parseFeed, parsePolygon, SAWS_FEED_URL, type SawsAlert } from './sawsWarnings.ts'
+import { current, decodeXml, gather, gatherFiles, parseCap, parseFeed, parsePolygon, SAWS_FEED_URL, type SawsAlert } from './sawsWarnings.ts'
 
 const NOW = new Date('2026-12-14T10:00:00+02:00')
 
@@ -143,5 +143,54 @@ describe('gather', () => {
       throw new Error('getaddrinfo ENOTFOUND')
     }, NOW)
     expect(out).toMatchObject({ status: 'error', message: 'getaddrinfo ENOTFOUND' })
+  })
+})
+
+describe('gatherFiles', () => {
+  const ok = (text: string) => ({ ok: true, status: 200, text: async () => text })
+  const link = (f: string) => `https://www.weathersa.co.za/Documents/Warnings/${f}`
+  const pub = 'Mon, 14 Dec 2026 08:36:57 +0200'
+  const source = (names: string[]) => {
+    const requested: string[] = []
+    const fetchText = async (url: string) => {
+      requested.push(url)
+      return ok(url === SAWS_FEED_URL ? feed(names.map((n) => item(n, pub)).join('')) : cap({ id: url }))
+    }
+    return { requested, fetchText }
+  }
+
+  it('does not fetch files it has already read', async () => {
+    const first = source(['A.xml', 'B.xml'])
+    const a = await gatherFiles(first.fetchText, NOW)
+    expect(a.changed).toBe(true)
+    expect(a.file.alerts).toHaveLength(2)
+
+    const second = source(['A.xml', 'B.xml', 'C.xml'])
+    const b = await gatherFiles(second.fetchText, NOW, { known: a.files })
+    expect(second.requested).toEqual([SAWS_FEED_URL, link('C.xml')])
+    expect(b.file.status).toBe('ok')
+    expect(b.file.alerts).toHaveLength(3)
+
+    const third = source(['A.xml', 'B.xml', 'C.xml'])
+    const c = await gatherFiles(third.fetchText, NOW, { known: b.files })
+    expect(third.requested).toEqual([SAWS_FEED_URL])
+    expect(c.changed).toBe(false)
+  })
+
+  it('reads a long backlog over several calls, and says so until it is complete', async () => {
+    const names = Array.from({ length: 7 }, (_, i) => `F${i}.xml`)
+    const one = await gatherFiles(source(names).fetchText, NOW, { maxFetches: 5 })
+    expect(one.file).toMatchObject({ status: 'error', alerts: [] })
+    expect(one.file.message).toMatch(/2 SAWS warning files are still to be read/)
+    expect(one.files.size).toBe(5)
+    const two = await gatherFiles(source(names).fetchText, NOW, { known: one.files, maxFetches: 5 })
+    expect(two.file.status).toBe('ok')
+    expect(two.file.alerts).toHaveLength(7)
+  })
+
+  it('forgets files that have left the feed', async () => {
+    const a = await gatherFiles(source(['A.xml', 'B.xml']).fetchText, NOW)
+    const b = await gatherFiles(source(['B.xml']).fetchText, NOW, { known: a.files })
+    expect([...b.files.keys()]).toEqual([link('B.xml')])
   })
 })

@@ -1,0 +1,13 @@
+{
+  "name": "tempest-saws-relay",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Worker that reads the SAWS warnings feed for Tempest. Tests and type checks run from the repository root.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.173.1"
+  }
+}

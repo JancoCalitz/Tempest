@@ -104,7 +104,7 @@ function useMarine(lat: number, lon: number, attempt: number): Load<MarineForeca
   return result?.key === key ? result.state : { status: 'loading' }
 }
 
-type WarningsLoad = { status: 'uncovered' } | Load<{ alerts: OfficialAlert[]; retrievedAt: Date }>
+type WarningsLoad = { status: 'uncovered' } | Load<{ alerts: OfficialAlert[]; retrievedAt: Date; via: 'relay' | 'copy' }>
 
 /** SAWS warnings covering the place or its sea point (marine areas reach offshore). */
 function useSawsWarnings(place: Place, seaPoint: { lat: number; lon: number } | null, attempt: number): WarningsLoad {
@@ -124,7 +124,7 @@ function useSawsWarnings(place: Place, seaPoint: { lat: number; lon: number } | 
         const points = [{ lat, lon }, ...(seaLat !== null && seaLon !== null ? [{ lat: seaLat, lon: seaLon }] : [])]
         const byId = new Map<string, OfficialAlert>()
         for (const p of points) for (const a of sawsAlertsAt(copy, p.lat, p.lon)) byId.set(a.id, a)
-        setResult({ key, state: { status: 'ready', data: { alerts: [...byId.values()], retrievedAt: copy.retrievedAt } } })
+        setResult({ key, state: { status: 'ready', data: { alerts: [...byId.values()], retrievedAt: copy.retrievedAt, via: copy.via } } })
       },
       (err: unknown) => {
         if (controller.signal.aborted) return
@@ -363,7 +363,7 @@ function MarineWarnings({
       />
     )
   }
-  const { alerts, retrievedAt } = state.data
+  const { alerts, retrievedAt, via } = state.data
   return (
     <div className={styles.warnings}>
       {alerts.length === 0 ? (
@@ -388,8 +388,14 @@ function MarineWarnings({
         </ul>
       )}
       <p className={styles.note}>
-        From the {WARNING_SOURCES.saws.authority}, copied {formatAge(retrievedAt)}. Tempest asks GitHub to refresh its copy every 15
-        minutes, but GitHub often runs it later, so the newest warnings may not be here yet.{' '}
+        {via === 'relay' ? (
+          <>From the {WARNING_SOURCES.saws.authority}, read {formatAge(retrievedAt)}. </>
+        ) : (
+          <>
+            From the {WARNING_SOURCES.saws.authority}, copied {formatAge(retrievedAt)}. This copy is refreshed every 15
+            minutes at best, and often later, so the newest warnings may not be here yet.{' '}
+          </>
+        )}
         <a href={SAWS_MARINE_URL} target="_blank" rel="noreferrer">
           SAWS marine page
         </a>

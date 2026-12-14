@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  fetchSawsCopy,
   SAWS_MAX_AGE_MS,
   candidateSources,
   clearWarningsCache,
@@ -319,5 +320,41 @@ describe('SAWS (Tempest’s published copy)', () => {
     expect(() => parseSawsCopy({ version: 2 }, NOW)).toThrow('could not be read')
     const parsed = parseSawsCopy(copy({ alerts: [alert(), alert({ id: 'bad', polygons: [[[1, 2]]] }), 'x'] }), NOW)
     expect(parsed.alerts.map((a) => a.id)).toEqual(['a'])
+  })
+})
+
+describe('fetchSawsCopy with the relay', () => {
+  const body = (retrievedAt: Date, status = 'ok') => ({ version: 1, retrievedAt: retrievedAt.toISOString(), status, alerts: [] })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('reads the relay first', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify(body(new Date()))))
+    vi.stubGlobal('fetch', fetchMock)
+    const copy = await fetchSawsCopy(undefined, 'https://relay.example/saws-warnings.json')
+    expect(copy.via).toBe('relay')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('falls back to the published copy when the relay fails or reports an error', async () => {
+    for (const relay of [
+      async () => new Response('', { status: 502 }),
+      async () => new Response(JSON.stringify(body(new Date(), 'error'))),
+      async () => {
+        throw new TypeError('Failed to fetch')
+      },
+    ]) {
+      const fetchMock = vi.fn(async (url: string) => (url.startsWith('https://relay') ? relay() : new Response(JSON.stringify(body(new Date())))))
+      vi.stubGlobal('fetch', fetchMock)
+      const copy = await fetchSawsCopy(undefined, 'https://relay.example/saws-warnings.json')
+      expect(copy.via).toBe('copy')
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+    }
+  })
+
+  it('uses only the copy when no relay is configured', async () => {
+    const fetchMock = vi.fn(async (_url: string) => new Response(JSON.stringify(body(new Date()))))
+    vi.stubGlobal('fetch', fetchMock)
+    expect((await fetchSawsCopy(undefined, '')).via).toBe('copy')
+    expect(String(fetchMock.mock.calls[0][0])).toContain('data/saws-warnings.json')
   })
 })

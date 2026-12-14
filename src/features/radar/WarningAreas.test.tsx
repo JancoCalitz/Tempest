@@ -18,6 +18,7 @@ const { WarningAreas } = await import('./WarningAreas')
 
 const copy: SawsCopy = {
   retrievedAt: new Date(Date.now() - 10 * 60_000),
+  via: 'copy' as const,
   alerts: [
     {
       id: 'a',

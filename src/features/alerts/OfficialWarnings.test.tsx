@@ -82,7 +82,8 @@ describe('OfficialWarnings', () => {
     expect(within(stormItem).getByText('Mentions hail')).toBeInTheDocument()
     const frostItem = screen.getByRole('heading', { name: 'FROST' }).closest('article')!
     expect(within(frostItem).queryByText('Mentions hail')).not.toBeInTheDocument()
-    expect(screen.getByText(/Tempest copies the SAWS feed every 15–30 minutes/)).toBeInTheDocument()
+    // The source line says how current Tempest's SAWS data can be.
+    expect(screen.getByText(/can lag behind SAWS|at most a few minutes old/)).toBeInTheDocument()
   })
 
   it('says when a covered place has no active warnings', async () => {

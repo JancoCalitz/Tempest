@@ -11,7 +11,8 @@ export function AboutPrivacy() {
           Open-Meteo
         </a>
         , and to the national weather service that covers it (US, Canada or Germany) for warnings. South African
-        warnings come from a copy of the SAWS feed published with Tempest, so no coordinates are sent for them. Globe imagery comes
+        warnings come through Tempest’s own relay on Cloudflare (or a copy published with the site), which return every
+        warning in force, so no coordinates are sent for them. Globe imagery comes
         from Cesium ion, or from a low-resolution map bundled with the app when ion is unavailable. The rain-now and
         satellite layers load map tiles from{' '}
         <a href="https://librewxr.net/" target="_blank" rel="noreferrer">
