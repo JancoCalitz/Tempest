@@ -15,6 +15,8 @@ interface BottomSheetProps {
 
 /** Drag distance (px) that commits a snap change. */
 const DRAG_THRESHOLD = 32
+/** Share of the viewport height beyond which a drag moves two snaps, e.g. full straight to peek. */
+const LONG_DRAG = 0.4
 
 const HANDLE_LABEL: Record<SheetSnap, string> = {
   peek: 'Show details',
@@ -25,7 +27,8 @@ const HANDLE_LABEL: Record<SheetSnap, string> = {
 /**
  * Mobile detail surface with three heights: a peek of the title so the globe
  * stays usable, half height with the globe still visible, and full height.
- * Tap the handle to step through them, drag to move one step, Escape to peek.
+ * Tap the handle to step through them, drag to move one step (two for a long
+ * drag, so the sheet settles near where the finger let go), Escape to peek.
  */
 export function BottomSheet({ title, summary, children, revealKey = null }: BottomSheetProps) {
   const [snap, setSnap] = useState<SheetSnap>('peek')
@@ -41,8 +44,7 @@ export function BottomSheet({ title, summary, children, revealKey = null }: Bott
     if (revealKey !== null && snap === 'peek') setSnap('half')
   }
 
-  const step = (direction: 1 | -1) =>
-    setSnap((s) => ORDER[Math.max(0, Math.min(ORDER.length - 1, ORDER.indexOf(s) + direction))])
+  const step = (by: number) => setSnap((s) => ORDER[Math.max(0, Math.min(ORDER.length - 1, ORDER.indexOf(s) + by))])
 
   const onPointerDown = (e: PointerEvent<HTMLButtonElement>) => {
     startY.current = e.clientY
@@ -65,8 +67,9 @@ export function BottomSheet({ title, summary, children, revealKey = null }: Bott
     const dy = e.clientY - startY.current
     startY.current = null
     setDragOffset(0)
-    if (dy < -DRAG_THRESHOLD) step(1)
-    else if (dy > DRAG_THRESHOLD) step(-1)
+    const steps = Math.abs(dy) > window.innerHeight * LONG_DRAG ? 2 : 1
+    if (dy < -DRAG_THRESHOLD) step(steps)
+    else if (dy > DRAG_THRESHOLD) step(-steps)
   }
 
   const onClick = () => {

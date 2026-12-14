@@ -91,6 +91,15 @@ describe('BottomSheet (mobile)', () => {
     expect(sheet).toHaveAttribute('data-snap', 'peek')
   })
 
+  it('moves two snaps for a long drag, so the sheet settles near the finger', () => {
+    const { handle, sheet } = setup()
+    // jsdom's viewport is 768 px high; 40 % of it is about 307 px.
+    drag(handle, 700, 100)
+    expect(sheet).toHaveAttribute('data-snap', 'full')
+    drag(handle, 100, 700)
+    expect(sheet).toHaveAttribute('data-snap', 'peek')
+  })
+
   it('ignores small drags', () => {
     const { handle, sheet } = setup()
     fireEvent.pointerDown(handle, { clientY: 600, pointerId: 1 })
