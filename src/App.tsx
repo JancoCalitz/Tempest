@@ -8,11 +8,12 @@ import { useLayout } from './app/useLayout'
 import { AppShell } from './components/AppShell'
 import { DetailPanel } from './components/DetailPanel'
 import { TimelineBar } from './features/timeline/TimelineBar'
-import { ExplorePanel, ExploreSummary, ExploreWorkspace } from './features/explore/Explore'
+import { ExplorePanel, ExploreSummary } from './features/explore/Explore'
 import { ForecastsWorkspace } from './features/forecasts/Forecasts'
 import { InsightsWorkspace, LabWorkspace } from './features/placeholders'
 import { LayersProvider } from './features/layers/LayersProvider'
-import { RadarPanel, RadarWorkspace } from './features/radar/Radar'
+import { GlobeView } from './features/globe/GlobeView'
+import { RadarPanel, RadarSummary } from './features/radar/Radar'
 
 interface SectionConfig {
   workspace: ReactNode
@@ -24,13 +25,14 @@ interface SectionConfig {
 
 const SECTIONS: Record<Route, SectionConfig> = {
   explore: {
-    workspace: <ExploreWorkspace />,
+    // Same component in both sections, so React keeps one globe (and camera) across them.
+    workspace: <GlobeView />,
     panel: { title: 'Location', content: <ExplorePanel />, summary: <ExploreSummary /> },
     timeline: true,
   },
   radar: {
-    workspace: <RadarWorkspace />,
-    panel: { title: 'Layers', content: <RadarPanel /> },
+    workspace: <GlobeView />,
+    panel: { title: 'Layers', content: <RadarPanel />, summary: <RadarSummary /> },
     timeline: true,
   },
   forecasts: { workspace: <ForecastsWorkspace /> },
@@ -63,9 +65,9 @@ function Tempest() {
       layout={layout}
       workspace={section.workspace}
       workspaceFooter={section.timeline ? <TimelineBar /> : undefined}
-      // Sections without a location view jump to Explore so the choice is visible.
+      // Sections without a globe or location view jump to Explore so the choice is visible.
       onPlaceChosen={() => {
-        if (route !== 'explore' && route !== 'forecasts') navigate('explore')
+        if (route === 'lab' || route === 'insights') navigate('explore')
       }}
       details={
         section.panel && (

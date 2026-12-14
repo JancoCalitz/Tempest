@@ -6,11 +6,18 @@ import {
   Cartographic,
   CesiumWidget,
   Color,
+  ColorGeometryInstanceAttribute,
+  GeometryInstance,
   ImageryLayer,
   Ion,
   JulianDate,
   Math as CesiumMath,
+  PerInstanceColorAppearance,
   PointPrimitiveCollection,
+  Primitive,
+  Rectangle,
+  RectangleGeometry,
+  RectangleOutlineGeometry,
   ScreenSpaceEventHandler,
   ScreenSpaceEventType,
   TileMapServiceImageryProvider,
@@ -21,6 +28,7 @@ import { useEffect, useId, useRef, type KeyboardEvent } from 'react'
 import { Button } from '../../components/Button'
 import { MinusIcon, PlusIcon, ResetViewIcon } from '../../components/icons'
 import type { GeoPoint } from '../../utils/geo'
+import type { GlobeOverlay } from '../layers/overlay'
 import {
   MAX_HEIGHT,
   MIN_HEIGHT,
@@ -37,10 +45,57 @@ export interface CesiumGlobeProps {
   onImageryStatus: (status: ImageryStatus) => void
   selected: GeoPoint | null
   onSelect: (point: GeoPoint) => void
+  /** Active forecast layer at the selected valid time, if any. */
+  overlay?: GlobeOverlay | null
 }
 
 const SIGNAL = Color.fromCssColorString('#e8a33d')
 const INK = Color.fromCssColorString('#0a0d12')
+const COVERAGE_LINE = Color.fromCssColorString('#a9b4c2').withAlpha(0.9)
+
+/** Overlay cells float just above the ellipsoid so they never z-fight with imagery. */
+const OVERLAY_HEIGHT = 1_000
+/** The marker sits above the overlay so a filled cell never hides it. */
+const MARKER_HEIGHT = 2_500
+
+function overlayPrimitives(overlay: GlobeOverlay): { fill: Primitive; outline: Primitive } {
+  const instances = overlay.cells.flatMap((c, i) => {
+    const css = overlay.colors[i]
+    if (!css) return []
+    return [
+      new GeometryInstance({
+        geometry: new RectangleGeometry({
+          // Contiguous cells: hairline gaps alias into stray lines when zoomed out.
+          rectangle: Rectangle.fromDegrees(c.west, c.south, c.east, c.north),
+          height: OVERLAY_HEIGHT,
+          vertexFormat: PerInstanceColorAppearance.FLAT_VERTEX_FORMAT,
+        }),
+        attributes: {
+          color: ColorGeometryInstanceAttribute.fromColor(Color.fromCssColorString(css).withAlpha(overlay.opacity)),
+        },
+      }),
+    ]
+  })
+  const fill = new Primitive({
+    geometryInstances: instances,
+    appearance: new PerInstanceColorAppearance({ flat: true, translucent: true }),
+    // Synchronous: a timeline step must show the new hour immediately.
+    asynchronous: false,
+  })
+  const { west, south, east, north } = overlay.bounds
+  const outline = new Primitive({
+    geometryInstances: new GeometryInstance({
+      geometry: new RectangleOutlineGeometry({
+        rectangle: Rectangle.fromDegrees(west, south, east, north),
+        height: OVERLAY_HEIGHT,
+      }),
+      attributes: { color: ColorGeometryInstanceAttribute.fromColor(COVERAGE_LINE) },
+    }),
+    appearance: new PerInstanceColorAppearance({ flat: true, translucent: true }),
+    asynchronous: false,
+  })
+  return { fill, outline }
+}
 
 /** Neutral opening view: the whole disc, not centred on any user location. */
 const HOME = Cartesian3.fromDegrees(15, 15, 16_000_000)
@@ -56,11 +111,12 @@ function naturalEarth() {
  * The CesiumJS globe. Imported lazily (Cesium is large) and owns the widget's
  * whole lifecycle: create on mount, destroy on unmount.
  */
-export default function CesiumGlobe({ onImageryStatus, selected, onSelect }: CesiumGlobeProps) {
+export default function CesiumGlobe({ onImageryStatus, selected, onSelect, overlay = null }: CesiumGlobeProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const creditsRef = useRef<HTMLDivElement>(null)
   const widgetRef = useRef<CesiumWidget | null>(null)
   const markerRef = useRef<PointPrimitive | null>(null)
+  const overlayRef = useRef<Primitive[]>([])
   // Latest callbacks without re-creating the widget when they change.
   const statusRef = useRef(onImageryStatus)
   const selectRef = useRef(onSelect)
@@ -153,9 +209,27 @@ export default function CesiumGlobe({ onImageryStatus, selected, onSelect }: Ces
       handler.destroy()
       widgetRef.current = null
       markerRef.current = null
+      overlayRef.current = []
       if (!widget.isDestroyed()) widget.destroy()
     }
   }, [])
+
+  // Redraw the layer whenever its data, valid time or opacity changes.
+  useEffect(() => {
+    const widget = widgetRef.current
+    if (!widget) return
+    const { primitives } = widget.scene
+    for (const p of overlayRef.current) primitives.remove(p)
+    overlayRef.current = []
+    if (overlay) {
+      const { fill, outline } = overlayPrimitives(overlay)
+      // Index 0: beneath the marker collection.
+      primitives.add(fill, 0)
+      primitives.add(outline, 1)
+      overlayRef.current = [fill, outline]
+    }
+    widget.scene.requestRender()
+  }, [overlay])
 
   // Reflect the selection: move the marker and fly the camera to it.
   useEffect(() => {
@@ -167,7 +241,7 @@ export default function CesiumGlobe({ onImageryStatus, selected, onSelect }: Ces
       widget.scene.requestRender()
       return
     }
-    marker.position = Cartesian3.fromDegrees(selected.lon, selected.lat)
+    marker.position = Cartesian3.fromDegrees(selected.lon, selected.lat, MARKER_HEIGHT)
     marker.show = true
     widget.camera.flyTo({
       destination: Cartesian3.fromDegrees(

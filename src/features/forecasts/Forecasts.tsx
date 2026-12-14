@@ -92,7 +92,7 @@ function ForecastPage({ forecast }: { forecast: Forecast }) {
         </div>
       </section>
 
-      <SourceNote forecast={forecast} />
+      <SourceNote source={forecast.source} />
     </div>
   )
 }
