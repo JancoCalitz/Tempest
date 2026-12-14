@@ -20,7 +20,7 @@ const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast'
 const GEOCODING_URL = 'https://geocoding-api.open-meteo.com/v1/search'
 export const OPEN_METEO_SITE = 'https://open-meteo.com/'
 
-const FORECAST_TTL_MS = 10 * 60_000
+export const FORECAST_TTL_MS = 10 * 60_000
 const SEARCH_TTL_MS = 60 * 60_000
 const CACHE_LIMIT = 50
 
@@ -90,13 +90,14 @@ export class WeatherServiceError extends Error {
 }
 
 // ---------------------------------------------------------------- caching
+// Helpers below are exported for the other Open-Meteo adapters (history.ts).
 
 interface Entry<T> {
   value: T
   expires: number
 }
 
-class TtlCache<T> {
+export class TtlCache<T> {
   private map = new Map<string, Entry<T>>()
   private ttl: number
 
@@ -143,32 +144,32 @@ export function clearOpenMeteoCache() {
 
 // ------------------------------------------------------------- validation
 
-type Json = Record<string, unknown>
+export type Json = Record<string, unknown>
 
-function isObject(v: unknown): v is Json {
+export function isObject(v: unknown): v is Json {
   return typeof v === 'object' && v !== null && !Array.isArray(v)
 }
 
 /** A finite number, or null for anything else (null, NaN, strings, missing). */
-function num(v: unknown): number | null {
+export function num(v: unknown): number | null {
   return typeof v === 'number' && Number.isFinite(v) ? v : null
 }
 
-function str(v: unknown): string | undefined {
+export function str(v: unknown): string | undefined {
   return typeof v === 'string' && v.length > 0 ? v : undefined
 }
 
-function unixDate(v: unknown): Date | null {
+export function unixDate(v: unknown): Date | null {
   const n = num(v)
   return n === null ? null : new Date(n * 1000)
 }
 
-function invalid(what: string): never {
+export function invalid(what: string): never {
   throw new WeatherServiceError('invalid-response', `Unexpected Open-Meteo response: ${what}`)
 }
 
 /** Reads a parallel array from a block, padding with nulls when absent or short. */
-function column(block: Json, key: string, length: number): unknown[] {
+export function column(block: Json, key: string, length: number): unknown[] {
   const v = block[key]
   if (!Array.isArray(v)) return Array.from({ length }, () => null)
   return Array.from({ length }, (_, i) => v[i] ?? null)
@@ -176,7 +177,7 @@ function column(block: Json, key: string, length: number): unknown[] {
 
 // ---------------------------------------------------------------- fetching
 
-async function getJson(url: string, signal?: AbortSignal): Promise<unknown> {
+export async function getJson(url: string, signal?: AbortSignal): Promise<unknown> {
   let response: Response
   try {
     response = await fetch(url, { signal })
