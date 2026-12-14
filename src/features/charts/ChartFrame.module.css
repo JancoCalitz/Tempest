@@ -45,6 +45,10 @@
   border-top-style: dashed;
 }
 
+.key[data-style='dotted'] {
+  border-top-style: dotted;
+}
+
 .key[data-style='bar'] {
   width: 0.625rem;
   height: 0.625rem;

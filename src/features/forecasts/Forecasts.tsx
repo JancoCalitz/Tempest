@@ -33,6 +33,7 @@ import {
   type DailyMetric,
   type HourlyMetric,
 } from '../charts/forecastCharts'
+import { CompareView } from '../compare/Compare'
 import { SaveToggle } from '../places/SaveToggle'
 import { placeLabel, placeSubtitle } from '../search/place'
 import { SourceNote } from '../weather/SourceNote'
@@ -53,7 +54,34 @@ function bare(value: string): string {
   return value.replace(/[°%]$/, '')
 }
 
+type View = 'place' | 'compare'
+
+const VIEWS: { id: View; label: string }[] = [
+  { id: 'place', label: 'This place' },
+  { id: 'compare', label: 'Compare saved places' },
+]
+
 export function ForecastsWorkspace() {
+  const [view, setView] = useState<View>('place')
+  return (
+    <div className={styles.workspace}>
+      <div className={styles.viewBar}>
+        <Segmented label="Forecast view" options={VIEWS} value={view} onChange={setView} />
+      </div>
+      <div className={styles.view}>{view === 'place' ? <PlaceForecast /> : <ComparePage />}</div>
+    </div>
+  )
+}
+
+function ComparePage() {
+  return (
+    <div className={styles.page}>
+      <CompareView />
+    </div>
+  )
+}
+
+function PlaceForecast() {
   return (
     <WeatherStatus
       idle={
