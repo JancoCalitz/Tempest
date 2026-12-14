@@ -263,6 +263,17 @@ describe('Fishing page', () => {
     expect(within(tides).getByRole('link', { name: 'SA Navy Hydrographic Office' })).toBeInTheDocument()
   })
 
+  it('shows a week of moon and solunar times, labelled as a traditional guide', async () => {
+    await setup()
+    const moon = await screen.findByRole('region', { name: /^Moon and solunar times traditional/ })
+    expect(within(moon).getByText('traditional guide, not a forecast')).toBeInTheDocument()
+    const table = within(moon).getByRole('table')
+    expect(within(table).getAllByRole('row').length).toBeGreaterThan(1)
+    expect(within(table).getAllByText(/% lit/).length).toBe(within(table).getAllByRole('row').length - 1)
+    expect(within(moon).getByText(/Next (major|minor) period:/)).toBeInTheDocument()
+    expect(within(moon).getByText(/not a forecast: studies of it give mixed results/)).toBeInTheDocument()
+  })
+
   it('offers a retry when the sea forecast fails', async () => {
     api.fetchMarine.mockRejectedValueOnce(new Error('down'))
     await setup()

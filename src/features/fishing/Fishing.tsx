@@ -29,6 +29,7 @@ import { placeLabel, placeSubtitle } from '../search/place'
 import { SourceNote } from '../weather/SourceNote'
 import { WeatherStatus } from '../weather/WeatherStatus'
 import { LimitsForm } from './LimitsForm'
+import { SolunarTimes } from './SolunarTimes'
 import {
   checkHour,
   isMarineWarning,
@@ -282,6 +283,20 @@ function SeaPage({ place, forecast, marine }: { place: Place; forecast: Forecast
           </a>{' '}
           tide tables, or your national tide tables, for anything that matters.
         </p>
+      </section>
+
+      <section aria-labelledby="solunar-heading" className={styles.block}>
+        <h3 id="solunar-heading" className={styles.blockTitle}>
+          Moon and solunar times <span className={styles.blockQualifier}>traditional guide, not a forecast</span>
+        </h3>
+        <SolunarTimes
+          lat={place.lat}
+          lon={place.lon}
+          daily={forecast.daily}
+          timeZone={tz}
+          clock={units.clock}
+          now={now}
+        />
       </section>
 
       <section aria-labelledby="sea-notes-heading" className={styles.block}>
