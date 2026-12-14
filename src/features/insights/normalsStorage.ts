@@ -1,5 +1,6 @@
 import type { GridPoint } from '../../types/history'
 import type { MonthlyNormal } from './climate'
+import { browserStorage } from '../../utils/storage'
 
 // 1991–2020 normals are costly to compute (30 years of daily data, about 800
 // Open-Meteo calls), so each place's result is kept in this browser, keyed
@@ -65,7 +66,7 @@ function readAll(storage: Pick<Storage, 'getItem'> | undefined): Record<string, 
 /** Normals saved for this place, or null. Malformed entries are ignored. */
 export function loadNormals(
   cell: { lat: number; lon: number },
-  storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage,
+  storage: Pick<Storage, 'getItem'> | undefined = browserStorage(),
 ): StoredNormals | null {
   return readAll(storage)[cellKey(cell)] ?? null
 }
@@ -73,7 +74,7 @@ export function loadNormals(
 export function saveNormals(
   cell: { lat: number; lon: number },
   entry: StoredNormals,
-  storage: Pick<Storage, 'getItem' | 'setItem'> | undefined = globalThis.localStorage,
+  storage: Pick<Storage, 'getItem' | 'setItem'> | undefined = browserStorage(),
 ) {
   const all = readAll(storage)
   all[cellKey(cell)] = entry
