@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ForecastProvider } from '../../app/forecast'
 import { SelectionProvider } from '../../app/selection'
 import { useSelection } from '../../app/selectionContext'
-import type { DailyPoint, Forecast, HourlyPoint } from '../../types/weather'
+import type { Forecast } from '../../types/weather'
+import { SYNTHETIC_START, syntheticForecast } from '../../test/fixtures'
 
 const api = vi.hoisted(() => ({ fetchForecast: vi.fn<() => Promise<Forecast>>() }))
 vi.mock('../../services/openMeteo', async (importOriginal) => ({
@@ -14,44 +15,9 @@ vi.mock('../../services/openMeteo', async (importOriginal) => ({
 
 const { ForecastsWorkspace } = await import('./Forecasts')
 
-const START = Date.UTC(2026, 11, 14, 0) // midnight UTC
+const START = SYNTHETIC_START
 const H = 3_600_000
-
-function synthetic(): Forecast {
-  const hourly: HourlyPoint[] = Array.from({ length: 16 * 24 }, (_, i) => ({
-    time: new Date(START + i * H),
-    temperature: 10 + (i % 24) / 2,
-    precipitationProbability: i % 5 === 0 ? null : 20,
-    precipitation: 0,
-    weatherCode: 2,
-    windSpeed: 12,
-    windDirection: 270,
-  }))
-  const daily: DailyPoint[] = Array.from({ length: 16 }, (_, i) => ({
-    date: new Date(START + i * 24 * H),
-    weatherCode: 61,
-    temperatureMax: 20,
-    temperatureMin: 9,
-    precipitationSum: 2.5,
-    precipitationProbabilityMax: 60,
-    windSpeedMax: 25,
-    windGustsMax: 50,
-    sunrise: new Date(START + i * 24 * H + 6 * H),
-    sunset: new Date(START + i * 24 * H + 18 * H),
-    uvIndexMax: 4,
-  }))
-  return {
-    gridLat: 51.5,
-    gridLon: -0.12,
-    elevation: 11,
-    timezone: 'UTC',
-    timezoneAbbreviation: 'GMT',
-    current: { ...hourly[0], apparentTemperature: 9, humidity: 80, cloudCover: 50, pressure: 1010, windGusts: 30, isDay: true },
-    hourly,
-    daily,
-    source: { provider: 'Open-Meteo', url: 'https://open-meteo.com/', retrievedAt: new Date(START + 9 * H) },
-  }
-}
+const synthetic = () => syntheticForecast()
 
 function Pick() {
   const { select } = useSelection()
