@@ -9,7 +9,8 @@ import { AppShell } from './components/AppShell'
 import { DetailPanel } from './components/DetailPanel'
 import { TimelineBar } from './components/TimelineBar'
 import { ExplorePanel, ExploreSummary, ExploreWorkspace } from './features/explore/Explore'
-import { ForecastsWorkspace, InsightsWorkspace, LabWorkspace } from './features/placeholders'
+import { ForecastsWorkspace } from './features/forecasts/Forecasts'
+import { InsightsWorkspace, LabWorkspace } from './features/placeholders'
 import { RadarPanel, RadarWorkspace } from './features/radar/Radar'
 
 interface SectionConfig {

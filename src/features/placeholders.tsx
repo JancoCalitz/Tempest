@@ -4,21 +4,6 @@ import { WorkspaceMessage } from '../components/WorkspaceMessage'
 // Full-width sections that are not built yet. Each describes what will live
 // here in concrete terms, without pretending data exists.
 
-export function ForecastsWorkspace() {
-  return (
-    <WorkspaceMessage>
-      <EmptyState title="Choose a location">
-        <p>
-          Hourly and daily forecasts will appear here: temperature and feels-like, precipitation
-          probability and amount, wind and gusts, humidity, pressure, UV, and sunrise and sunset, in
-          the location's local time.
-        </p>
-        <p>Forecast confidence falls with lead time, and the charts will show where it does.</p>
-      </EmptyState>
-    </WorkspaceMessage>
-  )
-}
-
 export function LabWorkspace() {
   return (
     <WorkspaceMessage>

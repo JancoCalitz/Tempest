@@ -1,0 +1,51 @@
+.strip {
+  display: flex;
+  margin: 0 calc(-1 * var(--space-5));
+  padding: 0 var(--space-5) var(--space-2);
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+.hour {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 3.25rem;
+  padding: var(--space-2) 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.hour + .hour {
+  border-left: 1px solid var(--line);
+}
+
+/* Midnight: a stronger rule so the day change is obvious. */
+.hour[data-new-day] {
+  border-left-color: var(--text-3);
+}
+
+.time {
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.hour:first-child .time {
+  color: var(--signal);
+}
+
+.temp {
+  font-size: var(--text-md);
+  color: var(--text-1);
+}
+
+.rain {
+  font-size: var(--text-xs);
+  color: var(--data);
+}

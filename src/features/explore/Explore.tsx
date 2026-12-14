@@ -10,6 +10,8 @@ import { GlobeView } from '../globe/GlobeView'
 import { placeLabel, placeSubtitle } from '../search/place'
 import { UnitsSettings } from '../settings/UnitsSettings'
 import { CurrentConditions } from '../weather/CurrentConditions'
+import { DailyList } from '../weather/DailyList'
+import { HourlyStrip } from '../weather/HourlyStrip'
 import { SourceNote } from '../weather/SourceNote'
 import { WeatherStatus } from '../weather/WeatherStatus'
 import styles from './Explore.module.css'
@@ -51,16 +53,25 @@ export function ExplorePanel() {
         )}
       </Section>
       {selected && (
-        <Section heading="Now">
-          <WeatherStatus>
-            {(forecast) => (
-              <>
+        <WeatherStatus wrap={(node) => <Section heading="Now">{node}</Section>}>
+          {(forecast) => (
+            <>
+              <Section heading="Now">
                 <CurrentConditions forecast={forecast} />
+              </Section>
+              <Section heading="Next 24 hours">
+                <HourlyStrip forecast={forecast} hours={24} />
+              </Section>
+              <Section heading="Next 7 days">
+                <DailyList forecast={forecast} days={forecast.daily.slice(0, 7)} />
+                <a className={styles.more} href="#/forecasts">
+                  Full forecast, hourly and 16 days
+                </a>
                 <SourceNote forecast={forecast} />
-              </>
-            )}
-          </WeatherStatus>
-        </Section>
+              </Section>
+            </>
+          )}
+        </WeatherStatus>
       )}
       <Section heading="Saved places">
         <p className="muted">

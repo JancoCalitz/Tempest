@@ -8,18 +8,20 @@ interface WeatherStatusProps {
   children: (forecast: Forecast) => ReactNode
   /** Shown when no place is selected. */
   idle?: ReactNode
+  /** Wraps the loading and error states (e.g. in a panel section). */
+  wrap?: (node: ReactNode) => ReactNode
 }
 
 /** Loading, error and idle handling around anything that needs the forecast. */
-export function WeatherStatus({ children, idle = null }: WeatherStatusProps) {
+export function WeatherStatus({ children, idle = null, wrap = (n) => n }: WeatherStatusProps) {
   const { state, retry } = useForecast()
   switch (state.status) {
     case 'idle':
       return idle
     case 'loading':
-      return <LoadingState label="Loading weather for this location" />
+      return wrap(<LoadingState label="Loading weather for this location" />)
     case 'error':
-      return (
+      return wrap(
         <ErrorState
           title="Weather unavailable"
           message={
@@ -28,7 +30,7 @@ export function WeatherStatus({ children, idle = null }: WeatherStatusProps) {
               : state.message
           }
           onRetry={retry}
-        />
+        />,
       )
     case 'ready':
       return children(state.forecast)
