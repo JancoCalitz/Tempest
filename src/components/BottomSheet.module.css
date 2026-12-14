@@ -1,0 +1,67 @@
+.sheet {
+  --sheet-open: min(65dvh, 36rem);
+
+  grid-area: work;
+  align-self: end;
+  display: flex;
+  flex-direction: column;
+  height: var(--sheet-open);
+  border-top: 1px solid var(--line-strong);
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  background: var(--ink-1);
+  z-index: var(--z-sheet);
+  /* Collapsed: slide down so only the peek remains visible. */
+  transform: translateY(calc(var(--sheet-open) - var(--sheet-peek)));
+  transition: transform var(--dur-med) var(--ease-out);
+}
+
+.sheet[data-expanded='true'] {
+  transform: none;
+}
+
+.sheet[data-dragging='true'] {
+  transition: none;
+}
+
+.handle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+  min-height: var(--sheet-peek);
+  padding: var(--space-2) var(--space-5) var(--space-4);
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+}
+
+.handle:active {
+  cursor: grabbing;
+}
+
+.grip {
+  width: 2.5rem;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line-strong);
+}
+
+.handle:hover .grip {
+  background: var(--text-3);
+}
+
+.title {
+  align-self: flex-start;
+  font-size: var(--text-md);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-5);
+}

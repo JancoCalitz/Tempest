@@ -95,7 +95,7 @@
 
 /* On mobile the sheet's collapsed peek sits at the bottom of the workspace. */
 .shell[data-layout='mobile'] .workspaceFooter {
-  inset: auto var(--space-3) calc(var(--sheet-peek, 5.5rem) + var(--space-3));
+  inset: auto var(--space-3) calc(var(--sheet-peek) + var(--space-3));
 }
 
 .bottomnav {

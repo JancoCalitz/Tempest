@@ -1,0 +1,65 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--ink-1);
+}
+
+.docked {
+  grid-area: panel;
+  border-left: 1px solid var(--line);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 3.25rem;
+  padding: var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--line);
+}
+
+.title {
+  font-size: var(--text-md);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-5);
+}
+
+/* ---- Tablet drawer ---- */
+.drawerToggle {
+  grid-area: work;
+  justify-self: end;
+  align-self: start;
+  margin: var(--space-3);
+  background: var(--ink-1);
+  z-index: var(--z-panel);
+}
+
+.drawer {
+  grid-area: work;
+  justify-self: end;
+  width: min(var(--panel-w), 85%);
+  height: 100%;
+  border-left: 1px solid var(--line-strong);
+  z-index: var(--z-panel);
+  transform: translateX(100%);
+  visibility: hidden;
+  transition:
+    transform var(--dur-med) var(--ease-out),
+    visibility 0s linear var(--dur-med);
+}
+
+.drawer[data-open='true'] {
+  transform: none;
+  visibility: visible;
+  transition:
+    transform var(--dur-med) var(--ease-out),
+    visibility 0s;
+}
