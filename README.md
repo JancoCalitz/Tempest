@@ -64,6 +64,19 @@ If a token is ever exposed beyond that, revoke it in the dashboard and create a 
 
 The day/night shading follows the current UTC time. CesiumJS is about 1 MB gzipped and is loaded after the interface appears.
 
+## Forecast layers and the timeline
+
+Under **Radar → Layers**, choose one model forecast layer (precipitation, cloud cover or temperature at 2 m) and set its opacity. With a place selected, Tempest loads an 11 × 11 grid of Open-Meteo forecasts, 1° apart, around it, and draws one cell per grid point for the next 48 hours. The covered area is outlined on the globe, and nothing is drawn outside it.
+
+The timeline steps through hourly valid times in the selected place's timezone. You can play it at 1, 2 or 4 hours per second, use the step buttons, or use the arrow keys on the slider. The key on the globe and in the panel names every colour band, including "no fill" bands and missing data.
+
+What these layers are, and are not:
+
+- They are **model forecasts**, labelled as such, and never shown as radar. Observed radar and satellite layers are listed but unavailable until a suitable provider is connected.
+- Each cell shows the forecast for its centre point on a 1° grid, so coastlines and mountains are smoothed. The value for the nearest grid point can differ from the forecast for the exact place.
+- Open-Meteo's best-match forecast does not report a model run time.
+- One grid uses about 121 Open-Meteo calls; the free tier allows 600 a minute and 10,000 a day. Grid centres snap to a 3° lattice and are cached for 10 minutes, so nearby selections reuse one request. Nothing is requested until a layer is switched on.
+
 ## Deployment
 
 Pushes to `main` run `.github/workflows/deploy.yml`, which type-checks, lints, tests, builds and publishes `dist/` to GitHub Pages at <https://jancocalitz.github.io/Tempest/>.
@@ -74,4 +87,4 @@ One-time setup: GitHub → Settings → Pages → Build and deployment → Sourc
 
 The globe is rendered with [CesiumJS](https://cesium.com/platform/cesiumjs/) (Apache 2.0). Imagery credits are shown on the globe as each provider requires; Natural Earth imagery is public domain.
 
-Weather data (from Phase 3) is provided by [Open-Meteo.com](https://open-meteo.com/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Tempest is not a warning authority — always follow your national meteorological service and local emergency guidance.
+Weather data is provided by [Open-Meteo.com](https://open-meteo.com/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Tempest is not a warning authority — always follow your national meteorological service and local emergency guidance.
