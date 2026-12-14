@@ -92,3 +92,11 @@
   inset: 0 25% auto;
   height: 2px;
 }
+
+/* Windows high contrast: the marker colour would be lost, so use the system highlight. */
+@media (forced-colors: active) {
+  .link[aria-current='page']::before {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+}

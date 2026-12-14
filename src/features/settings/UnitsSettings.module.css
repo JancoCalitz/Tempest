@@ -111,3 +111,11 @@
   text-decoration: none;
   cursor: default;
 }
+
+@media (forced-colors: active) {
+  .option input:checked + span {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}
