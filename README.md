@@ -115,17 +115,20 @@ Tempest keeps two things apart: **official warnings**, issued by national meteor
 
 ### Official warnings (Explore panel and Forecasts → This place)
 
-Tempest reads only feeds that are documented, free to reuse and readable directly from a browser:
+Tempest reads only feeds that are documented and free to reuse:
 
 | Service | Coverage | Feed | Licence |
 |---|---|---|---|
 | US National Weather Service | United States and territories | [api.weather.gov](https://www.weather.gov/documentation/services-web-api) | Public domain |
 | Environment and Climate Change Canada | Canada, by public forecast region | [GeoMet OGC API](https://api.weather.gc.ca/) `weather-alerts` | Open Government Licence – Canada |
 | Deutscher Wetterdienst | Germany, by municipality | [DWD GeoServer](https://maps.dwd.de/) WFS | GeoNutzV, "Quelle: Deutscher Wetterdienst" |
+| South African Weather Service | South Africa, by warning area | [CAP feed](https://caps.weathersa.co.za/Home/RssFeed), copied by Tempest (below) | Public domain (as stated in the feed) |
 
 - Alerts appear as issued. Tempest shows the service's event name, its own severity, certainty and urgency terms, the issue, onset and end times (in the location's timezone), the area, the full text and a link to the official page. Nothing is re-graded or translated; DWD text is German and is marked as such.
 - Each service confirms whether it covers the place. "No active warnings from …" appears only when a service that covers the place has none.
-- Everywhere else, Tempest says no official feed is connected, notes that this does not mean there are no warnings, and links to the WMO list of national services. MeteoAlarm (Europe), the South African Weather Service and the WMO feeds do not allow browser requests, so a static site cannot read them without a server.
+- A warning whose own text mentions hail is tagged "Mentions hail". Tempest adds no hail judgement of its own here.
+- **SAWS:** its feed does not allow browser requests, so the deploy workflow also runs every 15 minutes, reads the feed and the warning files from the last 7 days, and publishes the warnings still in force with the site as `data/saws-warnings.json`. The app reads that copy. "Checked" shows when SAWS was read, not when the page loaded. GitHub can start scheduled runs late and pauses them after 60 days without repository activity, so a copy older than two hours, a failed check or a partly unreadable feed is reported as an error, never as "no warnings". SAWS marks re-issued warnings as "Update" without naming the one they replace, so where two warnings for the same event overlap in time at a place, the most recently issued one is shown. Under **Radar → Official warnings**, a switch outlines every SAWS warning area in force on the globe. Run `npm run saws` to make a local copy for `npm run dev`.
+- Everywhere else, Tempest says no official feed is connected, notes that this does not mean there are no warnings, and links to the WMO list of national services. MeteoAlarm (Europe) and the WMO feeds do not allow browser requests either.
 - Answers are cached for 5 minutes. Alerts past their stated end time are hidden. DWD lookups can take around 10 seconds.
 
 ### Model signals (Forecasts → This place)
@@ -166,7 +169,7 @@ Tempest has a web app manifest and a small service worker (written for this proj
 
 Tempest has no accounts, no server of its own and no analytics or tracking.
 
-- Your browser sends search text and selected coordinates directly to Open-Meteo for place search and weather data, and the coordinates to the US, Canadian or German weather service when Tempest checks warnings for a place they might cover. Those services see your IP address, as with any website.
+- Your browser sends search text and selected coordinates directly to Open-Meteo for place search and weather data, and the coordinates to the US, Canadian or German weather service when Tempest checks warnings for a place they might cover. South African warnings come from Tempest's own copy, so no coordinates are sent for them. Those services see your IP address, as with any website.
 - Globe imagery is loaded from Cesium ion when a token is configured. The rain-now and satellite layers load map tiles from LibreWXR for the area in view; your selected place is not sent.
 - Units, saved places, display settings and loaded climate normals are stored in this browser's localStorage only. Clearing site data removes them.
 
@@ -191,7 +194,7 @@ Not yet checked: Safari itself and real phones and tablets. WebKit is Safari's e
 
 - **Model data, not observations.** "Now" is the model's estimate for the grid point, not a station reading. Forecast layers are model fields on a 1° grid.
 - **Observed rain over southern Africa is a satellite estimate, not radar,** because no South African radar data is openly available. It comes from a free best-effort service (LibreWXR) that may slow down or stop.
-- **Official warnings for three countries only:** the US, Canada and Germany. Elsewhere Tempest says no feed is connected and links to the national services.
+- **Official warnings for four countries only:** the US, Canada, Germany and South Africa. Elsewhere Tempest says no feed is connected and links to the national services. South African warnings can lag SAWS by up to about half an hour.
 - **Open-Meteo free tier.** Non-commercial use only, up to 600 calls a minute and 10,000 a day per IP address. Forecast layers use about 121 calls per grid, and climate normals about 800 calls, once per place. Heavy use can hit the limits, and Tempest then shows the error.
 - **No forecast archive of its own.** Verification relies on Open-Meteo's archive, which starts in 2024 and compares with ERA5 reanalysis, not stations.
 - **Large globe download.** CesiumJS is about 1 MB gzipped, and Cesium's static files take 7.6 MB on the server. They load only when the globe is shown. The rest of the app is about 120 KB gzipped, plus about 190 KB for charts when first used.
