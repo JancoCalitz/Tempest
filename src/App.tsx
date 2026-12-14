@@ -1,18 +1,19 @@
 import type { ReactNode } from 'react'
 import type { Route } from './app/routes'
+import { SelectionProvider } from './app/selection'
 import { useHashRoute } from './app/useHashRoute'
 import { useLayout } from './app/useLayout'
 import { AppShell } from './components/AppShell'
 import { DetailPanel } from './components/DetailPanel'
 import { TimelineBar } from './components/TimelineBar'
-import { ExplorePanel, ExploreWorkspace } from './features/explore/Explore'
+import { ExplorePanel, ExploreSummary, ExploreWorkspace } from './features/explore/Explore'
 import { ForecastsWorkspace, InsightsWorkspace, LabWorkspace } from './features/placeholders'
 import { RadarPanel, RadarWorkspace } from './features/radar/Radar'
 
 interface SectionConfig {
   workspace: ReactNode
   /** Detail panel title + content; omitted for full-width sections. */
-  panel?: { title: string; content: ReactNode }
+  panel?: { title: string; content: ReactNode; summary?: ReactNode }
   /** Time-driven sections show the timeline. */
   timeline?: boolean
 }
@@ -20,7 +21,7 @@ interface SectionConfig {
 const SECTIONS: Record<Route, SectionConfig> = {
   explore: {
     workspace: <ExploreWorkspace />,
-    panel: { title: 'Location', content: <ExplorePanel /> },
+    panel: { title: 'Location', content: <ExplorePanel />, summary: <ExploreSummary /> },
     timeline: true,
   },
   radar: {
@@ -34,6 +35,14 @@ const SECTIONS: Record<Route, SectionConfig> = {
 }
 
 export default function App() {
+  return (
+    <SelectionProvider>
+      <Tempest />
+    </SelectionProvider>
+  )
+}
+
+function Tempest() {
   const [route] = useHashRoute()
   const layout = useLayout()
   const section = SECTIONS[route]
@@ -47,7 +56,12 @@ export default function App() {
       details={
         section.panel && (
           // key: reset drawer/sheet state when switching sections
-          <DetailPanel key={route} layout={layout} title={section.panel.title}>
+          <DetailPanel
+            key={route}
+            layout={layout}
+            title={section.panel.title}
+            summary={section.panel.summary}
+          >
             {section.panel.content}
           </DetailPanel>
         )

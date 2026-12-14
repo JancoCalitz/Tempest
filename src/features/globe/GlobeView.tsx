@@ -1,4 +1,5 @@
 import { Component, lazy, Suspense, useState, type ReactNode } from 'react'
+import { useSelection } from '../../app/selectionContext'
 import { ErrorState, LoadingState } from '../../components/States'
 import { WorkspaceMessage } from '../../components/WorkspaceMessage'
 import { imageryNote, type ImageryStatus } from './imagery'
@@ -14,6 +15,7 @@ const CesiumGlobe = lazy(() => import('./CesiumGlobe'))
 export function GlobeView() {
   const [webgl] = useState(hasWebGL)
   const [imagery, setImagery] = useState<ImageryStatus>({ kind: 'loading' })
+  const { selected, select } = useSelection()
 
   if (!webgl) {
     return (
@@ -37,7 +39,7 @@ export function GlobeView() {
           </WorkspaceMessage>
         }
       >
-        <CesiumGlobe onImageryStatus={setImagery} />
+        <CesiumGlobe onImageryStatus={setImagery} selected={selected} onSelect={select} />
         {note && (
           <p className={styles.note} role="note">
             {note}

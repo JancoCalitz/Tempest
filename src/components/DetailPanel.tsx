@@ -8,6 +8,8 @@ import styles from './DetailPanel.module.css'
 interface DetailPanelProps {
   layout: Layout
   title: string
+  /** One-line summary shown in the collapsed mobile sheet. */
+  summary?: ReactNode
   children: ReactNode
 }
 
@@ -16,9 +18,13 @@ interface DetailPanelProps {
  * presentations: docked column (desktop), overlay drawer (tablet),
  * bottom sheet (mobile).
  */
-export function DetailPanel({ layout, title, children }: DetailPanelProps) {
+export function DetailPanel({ layout, title, summary, children }: DetailPanelProps) {
   if (layout === 'mobile') {
-    return <BottomSheet title={title}>{children}</BottomSheet>
+    return (
+      <BottomSheet title={title} summary={summary}>
+        {children}
+      </BottomSheet>
+    )
   }
   if (layout === 'tablet') {
     return <Drawer title={title}>{children}</Drawer>

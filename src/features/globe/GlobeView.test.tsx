@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { useEffect } from 'react'
 import { describe, expect, it, vi } from 'vitest'
+import { SelectionProvider } from '../../app/selection'
 import { imageryNote, readIonToken, type ImageryStatus } from './imagery'
 
 const webgl = vi.hoisted(() => ({ available: true }))
@@ -15,7 +16,12 @@ vi.mock('./CesiumGlobe', () => ({
   },
 }))
 
-const { GlobeView } = await import('./GlobeView')
+const { GlobeView: Bare } = await import('./GlobeView')
+const GlobeView = () => (
+  <SelectionProvider>
+    <Bare />
+  </SelectionProvider>
+)
 
 describe('GlobeView', () => {
   it('explains when WebGL is unavailable instead of rendering a blank canvas', () => {

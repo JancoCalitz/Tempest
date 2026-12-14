@@ -1,0 +1,26 @@
+.selection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.heading {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--text-2);
+}
+
+/* The selected location is the one place the signal colour marks in the panel. */
+.coords {
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--signal);
+  font-family: var(--font-mono);
+  font-size: var(--text-lg);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-1);
+}
+
+.selection > div {
+  margin-top: var(--space-1);
+  margin-left: calc(-1 * var(--space-3));
+}
