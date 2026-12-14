@@ -4,6 +4,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Re-publishes the site with a fresh copy of the SAWS warnings (see
+  # build/sawsWarnings.ts). GitHub may start scheduled runs late, and pauses
+  # them after 60 days without repository activity; the app reports a copy
+  # older than two hours instead of showing it as current.
+  schedule:
+    - cron: '*/15 * * * *'
 
 permissions:
   contents: read
@@ -26,15 +32,23 @@ jobs:
           cache: npm
 
       - run: npm ci
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm test
+      # Scheduled runs rebuild main, which already passed these checks when it was pushed.
+      - if: github.event_name != 'schedule'
+        run: npm run typecheck
+      - if: github.event_name != 'schedule'
+        run: npm run lint
+      - if: github.event_name != 'schedule'
+        run: npm test
 
       - name: Build
         run: npm run build
         env:
           # Injected from the repository secret; never committed.
           VITE_CESIUM_ION_TOKEN: ${{ secrets.CESIUM_ION_TOKEN }}
+
+      # Never fails the deploy: when SAWS cannot be read, the file says so.
+      - name: Copy SAWS warnings
+        run: node scripts/fetch-saws-warnings.ts dist/data/saws-warnings.json
 
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5

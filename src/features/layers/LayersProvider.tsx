@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { useSelection } from '../../app/selectionContext'
 import { fetchImageFrames, latestObserved, type ImageFrames } from '../../services/librewxr'
 import { WeatherServiceError, fetchGrid, gridCentre } from '../../services/openMeteo'
+import { fetchSawsCopy } from '../../services/warnings'
 import type { GridField } from '../../types/weather'
 import { gridLayer, imageLayer } from './layerCatalog'
 import {
@@ -13,10 +14,12 @@ import {
   type LayersValue,
   type PlaybackSpeed,
   type TimelineStep,
+  type WarningAreasState,
 } from './layersContext'
 
 const IDLE: GridState = { status: 'idle' }
 const LOADING: GridState = { status: 'loading' }
+const WARNINGS_OFF: WarningAreasState = { status: 'off' }
 
 /** How often the frame list is reloaded while an image layer is on (new frames every 10 min). */
 export const IMAGERY_REFRESH_MS = 5 * 60_000
@@ -42,6 +45,8 @@ export function LayersProvider({ children }: { children: ReactNode }) {
   })
   // The chosen time (ms), not an index, so it survives a refresh; null follows the default.
   const [validTime, setValidTime] = useState<number | null>(null)
+  const [warningsOn, setWarningsOn] = useState(false)
+  const [warningsResult, setWarningsResult] = useState<WarningAreasState>({ status: 'loading' })
   const [playing, setPlayingState] = useState(false)
   const [speed, setSpeed] = useState<PlaybackSpeed>(1)
 
@@ -88,6 +93,35 @@ export function LayersProvider({ children }: { children: ReactNode }) {
       controller.abort()
     }
   }, [wantFrames, attempt])
+
+  // Warning areas: load when switched on, then reload with the published copy.
+  useEffect(() => {
+    if (!warningsOn) return
+    let controller = new AbortController()
+    const load = () => {
+      controller.abort()
+      controller = new AbortController()
+      const { signal } = controller
+      fetchSawsCopy(signal).then(
+        (copy) => setWarningsResult({ status: 'ready', copy }),
+        (err: unknown) => {
+          if (signal.aborted) return
+          setWarningsResult({ status: 'error', ...failure(err, 'The SAWS warning areas could not be loaded.') })
+        },
+      )
+    }
+    load()
+    const id = window.setInterval(load, IMAGERY_REFRESH_MS)
+    return () => {
+      window.clearInterval(id)
+      controller.abort()
+    }
+  }, [warningsOn, attempt])
+  const warningAreas: WarningAreasState = warningsOn ? warningsResult : WARNINGS_OFF
+  const setWarningAreas = useCallback((on: boolean) => {
+    if (on) setWarningsResult({ status: 'loading' })
+    setWarningsOn(on)
+  }, [])
 
   const grid: GridState = !key ? IDLE : result?.key === key ? result.state : LOADING
   const field: GridField | null = grid.status === 'ready' ? grid.field : null
@@ -184,6 +218,8 @@ export function LayersProvider({ children }: { children: ReactNode }) {
       lightning,
       setLightning,
       retry,
+      warningAreas,
+      setWarningAreas,
       steps,
       timeIndex,
       setTimeIndex,
@@ -192,7 +228,7 @@ export function LayersProvider({ children }: { children: ReactNode }) {
       speed,
       setSpeed,
     }),
-    [selectedId, setActive, active, image, opacity, setOpacity, grid, imagery, lightning, retry, steps, timeIndex, setTimeIndex, isPlaying, setPlaying, speed],
+    [selectedId, setActive, active, image, opacity, setOpacity, grid, imagery, lightning, retry, warningAreas, setWarningAreas, steps, timeIndex, setTimeIndex, isPlaying, setPlaying, speed],
   )
 
   return <LayersContext value={value}>{children}</LayersContext>

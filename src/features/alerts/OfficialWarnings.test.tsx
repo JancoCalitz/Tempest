@@ -72,6 +72,19 @@ describe('OfficialWarnings', () => {
     expect(screen.getByText(/Tempest is not a warning authority/)).toBeInTheDocument()
   })
 
+  it('tags a warning whose own text mentions hail, and only then', async () => {
+    const storm = { ...frost, id: 's', source: 'saws' as const, event: 'Severe Thunderstorms', description: 'Damage due to wind and hail.' }
+    api.fetchWarnings.mockResolvedValue([
+      { source: WARNING_SOURCES.saws, status: 'ok', alerts: [storm, frost], retrievedAt: new Date() },
+    ])
+    setup()
+    const stormItem = (await screen.findByRole('heading', { name: 'Severe Thunderstorms' })).closest('article')!
+    expect(within(stormItem).getByText('Mentions hail')).toBeInTheDocument()
+    const frostItem = screen.getByRole('heading', { name: 'FROST' }).closest('article')!
+    expect(within(frostItem).queryByText('Mentions hail')).not.toBeInTheDocument()
+    expect(screen.getByText(/Tempest copies the SAWS feed every 15–30 minutes/)).toBeInTheDocument()
+  })
+
   it('says when a covered place has no active warnings', async () => {
     api.fetchWarnings.mockResolvedValue([{ source: WARNING_SOURCES.nws, status: 'ok', alerts: [], retrievedAt: new Date() }])
     setup({ lat: 39.74, lon: -104.99, countryCode: 'US', origin: 'search' })

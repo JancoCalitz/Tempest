@@ -1,5 +1,6 @@
 import { createContext, use } from 'react'
 import type { ImageFrame } from '../../services/librewxr'
+import type { SawsCopy } from '../../services/warnings'
 import type { GridField } from '../../types/weather'
 import type { DataKind, GridLayer, ImageLayer } from './layerTypes'
 
@@ -15,6 +16,12 @@ export type ImageryState =
   /** refreshError: the last reload failed; the frames shown are from retrievedAt. */
   | { status: 'ready'; frames: ImageFrame[]; retrievedAt: Date; refreshError?: string }
   | { status: 'error'; message: string; retryAfter?: number }
+
+export type WarningAreasState =
+  | { status: 'off' }
+  | { status: 'loading' }
+  | { status: 'ready'; copy: SawsCopy }
+  | { status: 'error'; message: string }
 
 /** One step of the timeline, whatever the layer. */
 export interface TimelineStep {
@@ -46,6 +53,9 @@ export interface LayersValue {
   lightning: boolean
   setLightning: (on: boolean) => void
   retry: () => void
+  /** Official warning areas (SAWS) drawn on the globe, independent of the layer. */
+  warningAreas: WarningAreasState
+  setWarningAreas: (on: boolean) => void
   /** What the timeline steps through for the chosen layer; empty until loaded. */
   steps: TimelineStep[]
   /** Index into steps; 0 when nothing is loaded. */
@@ -71,6 +81,8 @@ export const LayersContext = createContext<LayersValue>({
   lightning: true,
   setLightning: noop,
   retry: noop,
+  warningAreas: { status: 'off' },
+  setWarningAreas: noop,
   steps: [],
   timeIndex: 0,
   setTimeIndex: noop,

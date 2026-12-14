@@ -27,7 +27,7 @@ export function GlobeView() {
   const { selected, select } = useSelection()
   const { places } = useSavedPlaces()
   const selectPoint = useCallback((p: GeoPoint) => select({ ...p, origin: 'globe' }), [select])
-  const { active, image, grid, imagery: frames, timeIndex, opacity, lightning } = useLayers()
+  const { active, image, grid, imagery: frames, timeIndex, opacity, lightning, warningAreas } = useLayers()
   const field = grid.status === 'ready' ? grid.field : null
   const overlay = useMemo(
     () => (active && field ? buildOverlay(active, field, timeIndex, opacity) : null),
@@ -45,6 +45,11 @@ export function GlobeView() {
           }
         : null,
     [image, frame, lightning, opacity],
+  )
+
+  const areas = useMemo(
+    () => (warningAreas.status === 'ready' ? warningAreas.copy.alerts.flatMap((a) => a.polygons) : null),
+    [warningAreas],
   )
 
   if (!webgl) {
@@ -70,7 +75,7 @@ export function GlobeView() {
           </WorkspaceMessage>
         }
       >
-        <CesiumGlobe onImageryStatus={setImagery} selected={selected} onSelect={selectPoint} overlay={overlay} tiles={tiles} saved={places} quality={quality} />
+        <CesiumGlobe onImageryStatus={setImagery} selected={selected} onSelect={selectPoint} overlay={overlay} tiles={tiles} warningAreas={areas} saved={places} quality={quality} />
         <div className={styles.overlays}>
           {note && (
             <p className={styles.note} role="note">

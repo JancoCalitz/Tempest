@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  SAWS_MAX_AGE_MS,
   candidateSources,
   clearWarningsCache,
   containsPoint,
@@ -8,6 +9,8 @@ import {
   parseDwd,
   parseEccc,
   parseNws,
+  parseSawsCopy,
+  sawsAlertsAt,
 } from './warnings'
 
 const square = (w: number, s: number, e: number, n: number) => [
@@ -82,7 +85,8 @@ describe('coverage', () => {
     expect(candidateSources({ lat: 0, lon: 0, countryCode: 'us' })).toEqual(['nws'])
     expect(candidateSources({ lat: 0, lon: 0, countryCode: 'CA' })).toEqual(['eccc'])
     expect(candidateSources({ lat: 0, lon: 0, countryCode: 'DE' })).toEqual(['dwd'])
-    expect(candidateSources({ lat: -33.9, lon: 18.4, countryCode: 'ZA' })).toEqual([])
+    expect(candidateSources({ lat: -33.9, lon: 18.4, countryCode: 'ZA' })).toEqual(['saws'])
+    expect(candidateSources({ lat: 0, lon: 0, countryCode: 'FR' })).toEqual([])
   })
 
   it('falls back to rough extents for points picked on the globe', () => {
@@ -160,8 +164,39 @@ describe('fetchWarnings', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('returns nothing, without asking, where no service is connected', async () => {
-    expect(await fetchWarnings({ lat: -33.9, lon: 18.4, countryCode: 'ZA', origin: 'search' })).toEqual([])
+    expect(await fetchWarnings({ lat: 48.85, lon: 2.35, countryCode: 'FR', origin: 'search' })).toEqual([])
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('reads South African warnings from the published SAWS copy, dated when SAWS was read', async () => {
+    const retrievedAt = new Date(Date.now() - 20 * 60_000).toISOString()
+    fetchMock.mockResolvedValue(
+      json({
+        version: 1,
+        retrievedAt,
+        status: 'ok',
+        alerts: [
+          {
+            id: 'a',
+            event: 'Severe Thunderstorms',
+            expires: new Date(Date.now() + 3_600_000).toISOString(),
+            areas: ['City of Tshwane'],
+            polygons: [square(28, -26, 28.5, -25.5)],
+          },
+        ],
+      }),
+    )
+    const [outcome] = await fetchWarnings({ lat: -25.75, lon: 28.19, countryCode: 'ZA', origin: 'search' })
+    expect(String(fetchMock.mock.calls[0][0])).toMatch(/data\/saws-warnings\.json$/)
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ cache: 'no-store' })
+    expect(outcome).toMatchObject({ status: 'ok', retrievedAt: new Date(retrievedAt) })
+    expect(outcome.status === 'ok' && outcome.alerts.map((a) => a.event)).toEqual(['Severe Thunderstorms'])
+  })
+
+  it('reports a missing SAWS copy as an error, not as no warnings', async () => {
+    fetchMock.mockResolvedValue(new Response('Not found', { status: 404 }))
+    const [outcome] = await fetchWarnings({ lat: -25.75, lon: 28.19, countryCode: 'ZA', origin: 'search' })
+    expect(outcome).toMatchObject({ status: 'error', message: 'Tempest’s copy of the SAWS warnings is unavailable (HTTP 404).' })
   })
 
   it('treats an NWS "out of bounds" answer as not covered', async () => {
@@ -212,5 +247,77 @@ describe('fetchWarnings', () => {
     fetchMock.mockResolvedValue(json({ features: [dwdFeature('a')] }))
     const [ok] = await fetchWarnings(place)
     expect(ok.status === 'ok' && ok.alerts.map((a) => a.event)).toEqual(['FROST'])
+  })
+})
+
+describe('SAWS (Tempest’s published copy)', () => {
+  const NOW = new Date('2026-12-14T10:00:00Z')
+  const tshwane = square(28, -26, 28.5, -25.5)
+  const alert = (o: Record<string, unknown> = {}) => ({
+    id: 'a',
+    event: 'Severe Thunderstorms',
+    headline: null,
+    level: 'Warning Level 2',
+    severity: 'Minor',
+    urgency: 'Future',
+    certainty: 'Observed',
+    msgType: 'Update',
+    sent: '2026-12-14T06:36:57Z',
+    onset: '2026-12-14T12:00:00Z',
+    expires: '2026-12-14T19:59:59Z',
+    description: 'Damage due to wind and hail.',
+    instruction: 'Seek shelter.',
+    areas: ['City of Tshwane'],
+    polygons: [tshwane],
+    ...o,
+  })
+  const copy = (o: Record<string, unknown> = {}) => ({
+    version: 1,
+    feed: 'https://caps.weathersa.co.za/Home/RssFeed',
+    retrievedAt: '2026-12-14T09:50:00Z',
+    status: 'ok',
+    alerts: [alert()],
+    ...o,
+  })
+
+  it('finds warnings whose area contains the place, with SAWS’s own level', () => {
+    const parsed = parseSawsCopy(copy(), NOW)
+    const [a] = sawsAlertsAt(parsed, -25.75, 28.19)
+    expect(a).toMatchObject({ source: 'saws', event: 'Severe Thunderstorms', area: 'City of Tshwane', untilLabel: 'Expires' })
+    expect(a.terms[0]).toEqual({ label: 'Level', value: 'Warning Level 2' })
+    expect(sawsAlertsAt(parsed, -33.9, 18.4)).toEqual([])
+    expect(parsed.retrievedAt.toISOString()).toBe('2026-12-14T09:50:00.000Z')
+  })
+
+  it('keeps only the newest of overlapping re-issues of the same event', () => {
+    const parsed = parseSawsCopy(
+      copy({
+        alerts: [
+          alert({ id: 'first', sent: '2026-12-14T04:00:00Z', level: 'Warning Level 2' }),
+          alert({ id: 'update', sent: '2026-12-14T06:00:00Z', level: 'Warning Level 5' }),
+          alert({ id: 'tomorrow', sent: '2026-12-14T06:30:00Z', onset: '2026-12-15T10:00:00Z', expires: '2026-12-15T18:00:00Z' }),
+          alert({ id: 'wind', event: 'Damaging Winds', sent: '2026-12-14T03:00:00Z' }),
+        ],
+      }),
+      NOW,
+    )
+    expect(sawsAlertsAt(parsed, -25.75, 28.19).map((a) => a.id)).toEqual(['update', 'tomorrow', 'wind'])
+  })
+
+  it('reports a failed check instead of "no warnings"', () => {
+    expect(() => parseSawsCopy(copy({ status: 'error', message: 'the SAWS feed returned HTTP 503', alerts: [] }), NOW)).toThrow(
+      'Tempest’s last check of SAWS failed (the SAWS feed returned HTTP 503).',
+    )
+  })
+
+  it('reports a copy too old to trust', () => {
+    const old = new Date(NOW.getTime() - SAWS_MAX_AGE_MS - 3_600_000).toISOString()
+    expect(() => parseSawsCopy(copy({ retrievedAt: old }), NOW)).toThrow(/3 hours old, so it may be missing new warnings/)
+  })
+
+  it('rejects an unreadable copy and drops malformed alerts', () => {
+    expect(() => parseSawsCopy({ version: 2 }, NOW)).toThrow('could not be read')
+    const parsed = parseSawsCopy(copy({ alerts: [alert(), alert({ id: 'bad', polygons: [[[1, 2]]] }), 'x'] }), NOW)
+    expect(parsed.alerts.map((a) => a.id)).toEqual(['a'])
   })
 })

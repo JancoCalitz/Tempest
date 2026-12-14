@@ -11,9 +11,11 @@ import { abortError, withTimeout } from './http'
 // - US: NWS API, https://www.weather.gov/documentation/services-web-api (public domain)
 // - Canada: MSC GeoMet OGC API, https://api.weather.gc.ca/ (Open Government Licence – Canada)
 // - Germany: DWD GeoServer WFS, https://maps.dwd.de/ (GeoNutzV, source attribution)
+// - South Africa: SAWS CAP feed (public domain). It blocks browser requests,
+//   so the deploy workflow copies it every 15–30 minutes into
+//   data/saws-warnings.json, published with the site (see build/sawsWarnings.ts).
 //
-// Other countries' services (MeteoAlarm, SAWS, WMO feeds) do not allow
-// browser requests, so Tempest cannot read them without a server.
+// Other services (MeteoAlarm, WMO feeds) do not allow browser requests either.
 
 export const WARNING_SOURCES: Record<WarningSourceId, WarningSource> = {
   nws: {
@@ -37,6 +39,13 @@ export const WARNING_SOURCES: Record<WarningSourceId, WarningSource> = {
     link: 'https://www.dwd.de/warnungen',
     attribution: 'Quelle: Deutscher Wetterdienst',
     language: 'German',
+  },
+  saws: {
+    id: 'saws',
+    authority: 'South African Weather Service',
+    coverage: 'South Africa, by warning area',
+    link: 'https://www.weathersa.co.za/',
+    attribution: 'Public domain. Tempest copies the SAWS feed every 15–30 minutes, so it can lag behind SAWS',
   },
 }
 
@@ -70,6 +79,7 @@ const EXTENTS: Record<WarningSourceId, [w: number, s: number, e: number, n: numb
   ],
   eccc: [[-141.1, 41.6, -52.5, 83.2]],
   dwd: [[5.8, 47.2, 15.1, 55.1]],
+  saws: [[16.3, -35, 33, -22]],
 }
 
 const COUNTRY_SOURCE: Record<string, WarningSourceId> = {
@@ -81,6 +91,7 @@ const COUNTRY_SOURCE: Record<string, WarningSourceId> = {
   MP: 'nws',
   CA: 'eccc',
   DE: 'dwd',
+  ZA: 'saws',
 }
 
 /** Services worth asking for a place: by country when geocoding gave one, else by extent. */
@@ -381,6 +392,162 @@ async function dwd(lat: number, lon: number, knownCovered: boolean, signal?: Abo
 
 const cache = new Map<string, { value: SourceOutcome[]; expires: number }>()
 
+// -------------------------------------------------------------------- SAWS
+
+/** Older than this, Tempest's copy may be missing new warnings: it is reported, not shown as current. */
+export const SAWS_MAX_AGE_MS = 2 * 3_600_000
+const SAWS_COPY = 'Tempest’s copy of the SAWS warnings'
+
+export function sawsUrl(): string {
+  return `${import.meta.env.BASE_URL}data/saws-warnings.json`
+}
+
+export interface SawsCopy {
+  retrievedAt: Date
+  alerts: SawsCopyAlert[]
+}
+
+export interface SawsCopyAlert {
+  id: string
+  event: string
+  headline: string | null
+  level: string | null
+  severity: string | null
+  urgency: string | null
+  certainty: string | null
+  msgType: string | null
+  sent: Date | null
+  onset: Date | null
+  expires: Date
+  description: string | null
+  instruction: string | null
+  areas: string[]
+  /** [lon, lat] rings, one per area. */
+  polygons: number[][][]
+}
+
+const isRing = (r: unknown): r is number[][] =>
+  Array.isArray(r) &&
+  r.length >= 4 &&
+  r.every((p) => Array.isArray(p) && p.length === 2 && p.every((n) => typeof n === 'number' && Number.isFinite(n)))
+
+/** Validates the published copy. A failed or stale copy is an error, never "no warnings". */
+export function parseSawsCopy(body: Json, now = new Date()): SawsCopy {
+  const retrievedAt = date(body.retrievedAt)
+  if (body.version !== 1 || !retrievedAt || !Array.isArray(body.alerts)) {
+    throw new WeatherServiceError('invalid-response', `${SAWS_COPY} could not be read.`)
+  }
+  if (body.status !== 'ok') {
+    const why = text(body.message)
+    throw new WeatherServiceError('provider', `Tempest’s last check of SAWS failed${why ? ` (${why})` : ''}.`)
+  }
+  const age = now.getTime() - retrievedAt.getTime()
+  if (age > SAWS_MAX_AGE_MS) {
+    const hours = Math.round(age / 3_600_000)
+    throw new WeatherServiceError('provider', `${SAWS_COPY} is ${hours} hours old, so it may be missing new warnings.`)
+  }
+  const alerts = body.alerts.filter(isObject).flatMap((a): SawsCopyAlert[] => {
+    const id = text(a.id)
+    const event = text(a.event)
+    const expires = date(a.expires)
+    const polygons = Array.isArray(a.polygons) ? a.polygons.filter(isRing) : []
+    if (!id || !event || !expires || polygons.length === 0) return []
+    const areas = Array.isArray(a.areas) ? a.areas.map((x) => (typeof x === 'string' ? x : '')) : []
+    return [
+      {
+        id,
+        event,
+        headline: text(a.headline),
+        level: text(a.level),
+        severity: text(a.severity),
+        urgency: text(a.urgency),
+        certainty: text(a.certainty),
+        msgType: text(a.msgType),
+        sent: date(a.sent),
+        onset: date(a.onset),
+        expires,
+        description: text(a.description),
+        instruction: text(a.instruction),
+        areas,
+        polygons,
+      },
+    ]
+  })
+  return { retrievedAt, alerts }
+}
+
+/**
+ * Alerts whose area contains the point. SAWS marks re-issues as "Update"
+ * without naming the warning they replace, so where two warnings for the same
+ * event overlap in time here, only the most recently issued one is kept.
+ */
+export function sawsAlertsAt(copy: SawsCopy, lat: number, lon: number): OfficialAlert[] {
+  const here = copy.alerts.flatMap((a) => {
+    const inside = a.polygons.flatMap((ring, i) =>
+      containsPoint({ type: 'Polygon', coordinates: [ring] }, lon, lat) ? [a.areas[i] ?? ''] : [],
+    )
+    return inside.length > 0 ? [{ alert: a, areas: inside }] : []
+  })
+  const newest = (x: SawsCopyAlert) => x.sent?.getTime() ?? 0
+  const kept = here.filter(
+    ({ alert: a }) =>
+      !here.some(
+        ({ alert: b }) =>
+          b !== a &&
+          b.event === a.event &&
+          newest(b) > newest(a) &&
+          (b.onset?.getTime() ?? -Infinity) < a.expires.getTime() &&
+          (a.onset?.getTime() ?? -Infinity) < b.expires.getTime(),
+      ),
+  )
+  return kept.map(({ alert: a, areas }) => ({
+    id: a.id,
+    source: 'saws' as const,
+    event: a.event,
+    headline: a.headline,
+    terms: terms([
+      ['Level', a.level],
+      ['Severity', a.severity],
+      ['Urgency', a.urgency],
+      ['Certainty', a.certainty],
+    ]),
+    issued: a.sent,
+    onset: a.onset,
+    until: a.expires,
+    untilLabel: 'Expires',
+    area: [...new Set(areas.filter(Boolean))].join('; ') || null,
+    description: a.description,
+    instruction: a.instruction,
+    link: WARNING_SOURCES.saws.link,
+  }))
+}
+
+/** The published copy of SAWS warnings (same origin, never from the HTTP cache). */
+export async function fetchSawsCopy(signal?: AbortSignal): Promise<SawsCopy> {
+  const limit = withTimeout(signal, TIMEOUT_MS)
+  try {
+    let response: Response
+    try {
+      response = await fetch(sawsUrl(), { signal: limit.signal, cache: 'no-store' })
+    } catch {
+      if (signal?.aborted) throw abortError()
+      throw new WeatherServiceError('network', `Could not load ${SAWS_COPY}.`)
+    }
+    if (!response.ok) throw new WeatherServiceError('provider', `${SAWS_COPY} is unavailable (HTTP ${response.status}).`)
+    let body: unknown
+    try {
+      body = await response.json()
+    } catch {
+      if (signal?.aborted) throw abortError()
+      throw new WeatherServiceError('invalid-response', `${SAWS_COPY} could not be read.`)
+    }
+    if (!isObject(body)) throw new WeatherServiceError('invalid-response', `${SAWS_COPY} could not be read.`)
+    return parseSawsCopy(body)
+  } finally {
+    limit.done()
+  }
+}
+
 export function clearWarningsCache() {
   cache.clear()
 }
@@ -397,10 +564,17 @@ export async function fetchWarnings(place: Place, signal?: AbortSignal): Promise
 
   const known = Boolean(place.countryCode)
   const { lat, lon } = place
+  let sawsRetrieved: Date | null = null
   const ask: Record<WarningSourceId, () => Promise<OfficialAlert[] | null>> = {
     nws: () => nws(lat, lon, signal),
     eccc: () => eccc(lat, lon, known, signal),
     dwd: () => dwd(lat, lon, known, signal),
+    saws: async () => {
+      const copy = await fetchSawsCopy(signal)
+      // Report when SAWS was actually read, not when this page loaded the copy.
+      sawsRetrieved = copy.retrievedAt
+      return sawsAlertsAt(copy, lat, lon)
+    },
   }
 
   const settled = await Promise.all(
@@ -410,7 +584,7 @@ export async function fetchWarnings(place: Place, signal?: AbortSignal): Promise
         const alerts = await ask[id]()
         if (!alerts) return null
         alerts.sort((a, b) => (b.issued?.getTime() ?? 0) - (a.issued?.getTime() ?? 0))
-        return { source, status: 'ok', alerts, retrievedAt: new Date() }
+        return { source, status: 'ok', alerts, retrievedAt: (id === 'saws' && sawsRetrieved) || new Date() }
       } catch (err) {
         if (signal?.aborted) throw err
         const message =

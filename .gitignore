@@ -25,3 +25,6 @@ npm-debug.log*
 Thumbs.db
 *.suo
 *.sw?
+
+# Local copy of SAWS warnings for npm run dev (npm run saws); CI writes its own
+public/data/
