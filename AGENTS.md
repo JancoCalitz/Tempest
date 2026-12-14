@@ -6,7 +6,9 @@ The product direction and full roadmap live in [TEMPEST_PROJECT_PLAN.md](TEMPEST
 
 - Inspect the relevant files before editing. Never overwrite, delete or rename something without understanding its purpose.
 - Work in small, reviewable steps within the current roadmap phase. Do not implement future phases early.
-- After each change run `npm run typecheck`, `npm run lint`, `npm test` and `npm run build`, and fix regressions you caused.
+- After each change run `npm run typecheck`, `npm run lint`, `npm test` and `npm run build`, and fix regressions you caused. Never commit if any of them fail.
+- Stop any `vite preview` / `vite` dev server for this project before running tests: while one is running, Vitest 5 fails with "failed to find the current suite" or "reading 'config'".
+- The CesiumJS globe needs real WebGL, so it is mocked in unit tests. Check globe changes in a real browser.
 - Do not claim a feature works unless it is implemented and tested.
 - If a requirement is ambiguous or a provider/API has changed, explain it and propose the safest option before choosing.
 - Keep dependencies purposeful; never add two libraries that solve the same problem.
