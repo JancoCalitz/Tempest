@@ -2,21 +2,34 @@ import './cesiumBase'
 import 'cesium/Build/Cesium/Widgets/CesiumWidget/CesiumWidget.css'
 import {
   Cartesian3,
+  Cartographic,
   CesiumWidget,
   Color,
   ImageryLayer,
   Ion,
   JulianDate,
+  Math as CesiumMath,
+  PointPrimitiveCollection,
+  ScreenSpaceEventHandler,
+  ScreenSpaceEventType,
   TileMapServiceImageryProvider,
   buildModuleUrl,
+  type PointPrimitive,
 } from 'cesium'
 import { useEffect, useRef } from 'react'
+import type { GeoPoint } from '../../utils/geo'
+import { flightDuration, selectionHeight } from './camera'
 import { readIonToken, type ImageryStatus } from './imagery'
 import styles from './CesiumGlobe.module.css'
 
 export interface CesiumGlobeProps {
   onImageryStatus: (status: ImageryStatus) => void
+  selected: GeoPoint | null
+  onSelect: (point: GeoPoint) => void
 }
+
+const SIGNAL = Color.fromCssColorString('#e8a33d')
+const INK = Color.fromCssColorString('#0a0d12')
 
 /** Neutral opening view: the whole disc, not centred on any user location. */
 const HOME = Cartesian3.fromDegrees(15, 15, 16_000_000)
@@ -32,14 +45,18 @@ function naturalEarth() {
  * The CesiumJS globe. Imported lazily (Cesium is large) and owns the widget's
  * whole lifecycle: create on mount, destroy on unmount.
  */
-export default function CesiumGlobe({ onImageryStatus }: CesiumGlobeProps) {
+export default function CesiumGlobe({ onImageryStatus, selected, onSelect }: CesiumGlobeProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const creditsRef = useRef<HTMLDivElement>(null)
-  // Latest callback without re-creating the widget when it changes.
+  const widgetRef = useRef<CesiumWidget | null>(null)
+  const markerRef = useRef<PointPrimitive | null>(null)
+  // Latest callbacks without re-creating the widget when they change.
   const statusRef = useRef(onImageryStatus)
+  const selectRef = useRef(onSelect)
   useEffect(() => {
     statusRef.current = onImageryStatus
-  }, [onImageryStatus])
+    selectRef.current = onSelect
+  }, [onImageryStatus, onSelect])
 
   useEffect(() => {
     const container = containerRef.current
@@ -89,6 +106,31 @@ export default function CesiumGlobe({ onImageryStatus }: CesiumGlobeProps) {
       statusRef.current({ kind: 'fallback', reason: 'no-token' })
     }
 
+    // Selection marker: signal amber with a dark outline so it reads on land, sea and night side.
+    const points = scene.primitives.add(new PointPrimitiveCollection()) as PointPrimitiveCollection
+    markerRef.current = points.add({
+      show: false,
+      position: Cartesian3.ZERO,
+      pixelSize: 11,
+      color: SIGNAL,
+      outlineColor: INK,
+      outlineWidth: 2,
+    })
+
+    // A click (not a drag — Cesium filters those out) selects the point under the cursor.
+    const handler = new ScreenSpaceEventHandler(scene.canvas)
+    handler.setInputAction((event: ScreenSpaceEventHandler.PositionedEvent) => {
+      const hit = camera.pickEllipsoid(event.position, scene.globe.ellipsoid)
+      if (!hit) return // clicked space, not the Earth
+      const c = Cartographic.fromCartesian(hit)
+      selectRef.current({
+        lat: CesiumMath.toDegrees(c.latitude),
+        lon: CesiumMath.toDegrees(c.longitude),
+      })
+    }, ScreenSpaceEventType.LEFT_CLICK)
+
+    widgetRef.current = widget
+
     // Keep the terminator current while the page is open.
     const tick = window.setInterval(() => {
       clock.currentTime = JulianDate.now()
@@ -97,16 +139,39 @@ export default function CesiumGlobe({ onImageryStatus }: CesiumGlobeProps) {
 
     return () => {
       window.clearInterval(tick)
+      handler.destroy()
+      widgetRef.current = null
+      markerRef.current = null
       if (!widget.isDestroyed()) widget.destroy()
     }
   }, [])
+
+  // Reflect the selection: move the marker and fly the camera to it.
+  useEffect(() => {
+    const widget = widgetRef.current
+    const marker = markerRef.current
+    if (!widget || !marker) return
+    if (!selected) {
+      marker.show = false
+      widget.scene.requestRender()
+      return
+    }
+    marker.position = Cartesian3.fromDegrees(selected.lon, selected.lat)
+    marker.show = true
+    const height = widget.scene.globe.ellipsoid.cartesianToCartographic(widget.camera.positionWC)?.height
+    widget.camera.flyTo({
+      destination: Cartesian3.fromDegrees(selected.lon, selected.lat, selectionHeight(height ?? 16_000_000)),
+      duration: flightDuration(),
+    })
+    widget.scene.requestRender()
+  }, [selected])
 
   return (
     <div className={styles.root}>
       <div
         ref={containerRef}
         className={styles.canvas}
-        aria-label="Interactive globe. Drag to rotate, scroll or pinch to zoom."
+        aria-label="Interactive globe. Drag to rotate, scroll or pinch to zoom, click to select a point."
         role="application"
       />
       <div ref={creditsRef} className={styles.credits} />

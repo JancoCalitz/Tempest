@@ -3,6 +3,7 @@ import styles from './BottomSheet.module.css'
 
 interface BottomSheetProps {
   title: string
+  summary?: ReactNode
   children: ReactNode
 }
 
@@ -13,7 +14,7 @@ const DRAG_THRESHOLD = 32
  * Mobile detail surface. Collapsed it shows a peek of the title so the globe
  * stays usable; tap or drag the handle to expand.
  */
-export function BottomSheet({ title, children }: BottomSheetProps) {
+export function BottomSheet({ title, summary, children }: BottomSheetProps) {
   const [expanded, setExpanded] = useState(false)
   const [dragOffset, setDragOffset] = useState(0)
   const startY = useRef<number | null>(null)
@@ -75,7 +76,10 @@ export function BottomSheet({ title, children }: BottomSheetProps) {
         }}
       >
         <span className={styles.grip} aria-hidden="true" />
-        <h2 className={styles.title}>{title}</h2>
+        <span className={styles.heading}>
+          <h2 className={styles.title}>{title}</h2>
+          {summary && <span className={styles.summary}>{summary}</span>}
+        </span>
         <span className="visually-hidden">{expanded ? 'Collapse details' : 'Expand details'}</span>
       </button>
       <div id={bodyId} className={styles.body} inert={!expanded}>

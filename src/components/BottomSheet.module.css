@@ -53,9 +53,24 @@
   background: var(--text-3);
 }
 
+.heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  align-self: stretch;
+}
+
 .title {
-  align-self: flex-start;
   font-size: var(--text-md);
+}
+
+.summary {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--signal);
+  white-space: nowrap;
 }
 
 .body {
