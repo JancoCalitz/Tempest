@@ -8,7 +8,7 @@ It is a personal, non-commercial project under active development. See [TEMPEST_
 
 ## Stack
 
-React · TypeScript · Vite · CSS Modules · CesiumJS · Apache ECharts · Vitest · oxlint. Weather data and place search come from Open-Meteo.
+React · TypeScript · Vite · CSS Modules · CesiumJS · Apache ECharts · Vitest · oxlint. Weather data and place search come from Open-Meteo; observed rain, lightning and satellite imagery from LibreWXR.
 
 ECharts is loaded only when a chart is first shown (a separate ~190 KB gzipped chunk), and only the line and bar charts are bundled.
 
@@ -78,13 +78,22 @@ On phones the details open as a sheet over the globe. Tap or drag its handle to 
 
 ## Forecast layers and the timeline
 
-Under **Radar → Layers**, choose one model forecast layer (precipitation, cloud cover or temperature at 2 m) and set its opacity. With a place selected, Tempest loads an 11 × 11 grid of Open-Meteo forecasts, 1° apart, around it, and draws one cell per grid point for the next 48 hours. The covered area is outlined on the globe, and nothing is drawn outside it.
+Under **Radar → Layers**, choose one layer, each tagged **Observed** or **Forecast**, and set its opacity.
 
-The timeline steps through hourly valid times in the selected place's timezone. You can play it at 1, 2 or 4 hours per second, use the step buttons, or use the arrow keys on the slider. The key on the globe and in the panel names every colour band, including "no fill" bands and missing data.
+**Observed layers** come from the free [LibreWXR](https://librewxr.net/) public API (no key, CC BY 4.0):
+
+- **Rain now:** where rain is falling, every 10 minutes for the last two hours, then a one-hour **nowcast** (an extrapolation blended with a model, labelled as a forecast on the timeline and key). It is ground radar where a country publishes a composite (US, Canada, Europe, Japan and others). Elsewhere, including southern Africa, it is NOAA's satellite rain estimate (RRQPE, about 4 km), which comes from cloud-top temperature: it can miss shallow rain, overstate rain under thick high cloud and cannot tell hail from heavy rain. Colours are approximate rain rates, converted from LibreWXR's dBZ colour steps with Marshall–Palmer. Optional lightning dots are flashes seen from space (Meteosat-12 over Africa and Europe, GOES over the Americas) and arrive about 20 to 30 minutes late.
+- **Satellite cloud:** the hourly NOAA GMGSI mosaic, visible light by day and infrared at night.
+
+LibreWXR is a best-effort service run by one person, with no uptime promise. If it fails, the layer says so and keeps the last frames it had, with their time. Tile URLs always point at the LibreWXR API.
+
+**Forecast layers** are precipitation, cloud cover and temperature at 2 m. With a place selected, Tempest loads an 11 × 11 grid of Open-Meteo forecasts, 1° apart, around it, and draws one cell per grid point for the next 48 hours. The covered area is outlined on the globe, and nothing is drawn outside it.
+
+The timeline steps through the chosen layer's times: hourly valid times for forecasts, 10-minute frames for rain now, in the selected place's timezone. You can play it at 1, 2 or 4 hours per second, use the step buttons, or use the arrow keys on the slider. The key on the globe and in the panel names every colour band, including "no fill" bands and missing data.
 
 What these layers are, and are not:
 
-- They are **model forecasts**, labelled as such, and never shown as radar. Observed radar and satellite layers are listed but unavailable until a suitable provider is connected.
+- Forecast layers are **model forecasts**, labelled as such, and never shown as observations.
 - Each cell shows the forecast for its centre point on a 1° grid, so coastlines and mountains are smoothed. The value for the nearest grid point can differ from the forecast for the exact place.
 - Open-Meteo's best-match forecast does not report a model run time.
 - One grid uses about 121 Open-Meteo calls; the free tier allows 600 a minute and 10,000 a day. Grid centres snap to a 3° lattice and are cached for 10 minutes, so nearby selections reuse one request. Nothing is requested until a layer is switched on.
@@ -158,7 +167,7 @@ Tempest has a web app manifest and a small service worker (written for this proj
 Tempest has no accounts, no server of its own and no analytics or tracking.
 
 - Your browser sends search text and selected coordinates directly to Open-Meteo for place search and weather data, and the coordinates to the US, Canadian or German weather service when Tempest checks warnings for a place they might cover. Those services see your IP address, as with any website.
-- Globe imagery is loaded from Cesium ion when a token is configured.
+- Globe imagery is loaded from Cesium ion when a token is configured. The rain-now and satellite layers load map tiles from LibreWXR for the area in view; your selected place is not sent.
 - Units, saved places, display settings and loaded climate normals are stored in this browser's localStorage only. Clearing site data removes them.
 
 ## Browser support and testing
@@ -181,7 +190,7 @@ Not yet checked: Safari itself and real phones and tablets. WebKit is Safari's e
 ## Known limitations
 
 - **Model data, not observations.** "Now" is the model's estimate for the grid point, not a station reading. Forecast layers are model fields on a 1° grid.
-- **No observed radar or satellite.** No provider with suitable coverage and terms is connected yet, so those layers are listed as unavailable, never imitated with model data.
+- **Observed rain over southern Africa is a satellite estimate, not radar,** because no South African radar data is openly available. It comes from a free best-effort service (LibreWXR) that may slow down or stop.
 - **Official warnings for three countries only:** the US, Canada and Germany. Elsewhere Tempest says no feed is connected and links to the national services.
 - **Open-Meteo free tier.** Non-commercial use only, up to 600 calls a minute and 10,000 a day per IP address. Forecast layers use about 121 calls per grid, and climate normals about 800 calls, once per place. Heavy use can hit the limits, and Tempest then shows the error.
 - **No forecast archive of its own.** Verification relies on Open-Meteo's archive, which starts in 2024 and compares with ERA5 reanalysis, not stations.
@@ -191,7 +200,6 @@ Not yet checked: Safari itself and real phones and tablets. WebKit is Safari's e
 
 ## Future work
 
-- Observed radar and satellite layers, if a provider with browser access and suitable terms becomes available.
 - More official warning feeds, which would need a small server for providers that block browser requests.
 - Testing on Safari and on real phones and tablets.
 - A forecast archive, if Tempest ever gets a server, to verify forecasts against stations as well as reanalysis.
