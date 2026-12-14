@@ -118,3 +118,11 @@
 .retry:hover {
   background: var(--ink-3);
 }
+
+@media (forced-colors: active) {
+  .option[aria-selected='true'] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}

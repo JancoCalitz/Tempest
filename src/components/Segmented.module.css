@@ -63,3 +63,11 @@
     min-height: var(--hit-min);
   }
 }
+
+@media (forced-colors: active) {
+  .input:checked + .text {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}
