@@ -66,6 +66,8 @@ If a token is ever exposed beyond that, revoke it in the dashboard and create a 
 
 The day/night shading follows the current UTC time. CesiumJS is about 1 MB gzipped and is loaded after the interface appears.
 
+**Explore → Display → Globe detail** has a **Reduced** option for older or battery-limited devices. It draws at 75 % resolution with coarser map tiles, no anti-aliasing and no day/night shading or atmosphere. In headless software rendering, dragging the globe ran at about 33 frames per second in Reduced against about 5 in Standard; on a real GPU both are much faster, but the ratio shows where the cost lies. The globe only redraws when something changes, so an idle globe costs almost nothing in either mode.
+
 On phones the details open as a sheet over the globe. Tap or drag its handle to move between a peek, half height and full height; Escape returns it to the peek. Selecting a place opens the sheet to half height, with the globe still visible above it.
 
 ## Forecasts, saved places and comparisons
@@ -142,6 +144,51 @@ A signal does not mean an event will happen, and no signal does not rule one out
 - **Reproducible:** every section links to the exact request it used, and both grid cells (with elevation) are shown.
 - **Grid cell:** ERA5 is requested with Open-Meteo's default land-preferring cell. The plain nearest cell can be sea for a coastal place; for Cape Town it lies in False Bay and reads about 1.6 °C cooler in November.
 - **No forecast archive of its own:** Tempest has no server, and Open-Meteo's terms neither allow nor forbid storing responses, while its archive (from 2024) already records forecasts as issued.
+
+## Install and offline use
+
+Tempest has a web app manifest and a small service worker (written for this project, no library), so supporting browsers offer to install it.
+
+- The service worker stores only Tempest's own files: the page, its scripts, styles, fonts and icons, and Cesium's static files when first used. Each deploy gets a new cache and the old one is deleted.
+- Weather, warning, place-search and Cesium ion requests go to other sites and are never stored by the service worker. Offline, Tempest opens and shows the bundled low-resolution globe, and every data view says it could not reach its source. It never shows old data as current.
+- The page itself is always fetched fresh when online, so a new deploy is picked up on the next visit.
+
+## Privacy
+
+Tempest has no accounts, no server of its own and no analytics or tracking.
+
+- Your browser sends search text and selected coordinates directly to Open-Meteo for place search and weather data, and the coordinates to the US, Canadian or German weather service when Tempest checks warnings for a place they might cover. Those services see your IP address, as with any website.
+- Globe imagery is loaded from Cesium ion when a token is configured.
+- Units, saved places, display settings and loaded climate normals are stored in this browser's localStorage only. Clearing site data removes them.
+
+## Browser support and testing
+
+Tempest targets current versions of Chromium-based browsers (Chrome, Edge), Firefox and Safari with WebGL 2.
+
+What has been checked, and how:
+
+- **Chromium (Edge 159, headless, software WebGL):** every view at 1440 × 900, 1024 × 768, 768 × 1024, 390 × 844 and 360 × 740, with and without a selected place. Touch was emulated at phone sizes. An [axe-core](https://github.com/dequelabs/axe-core) scan found no violations in any of these 50 states, and no view scrolls sideways.
+- **Firefox 150 (headless):** every view at 1440 × 900 and 390 × 844, including the globe and charts. No axe violations.
+- **Installability and offline:** checked in Chromium against the live site.
+- **Not yet checked:** Safari (macOS and iOS) and real phones and tablets. Touch gestures have been tested only by emulation, and frame rates only with software rendering.
+
+## Known limitations
+
+- **Model data, not observations.** "Now" is the model's estimate for the grid point, not a station reading. Forecast layers are model fields on a 1° grid.
+- **No observed radar or satellite.** No provider with suitable coverage and terms is connected yet, so those layers are listed as unavailable, never imitated with model data.
+- **Official warnings for three countries only:** the US, Canada and Germany. Elsewhere Tempest says no feed is connected and links to the national services.
+- **Open-Meteo free tier.** Non-commercial use only, up to 600 calls a minute and 10,000 a day per IP address. Forecast layers use about 121 calls per grid, and climate normals about 800 calls, once per place. Heavy use can hit the limits, and Tempest then shows the error.
+- **No forecast archive of its own.** Verification relies on Open-Meteo's archive, which starts in 2024 and compares with ERA5 reanalysis, not stations.
+- **Large globe download.** CesiumJS is about 1 MB gzipped, and Cesium's static files take 7.6 MB on the server. They load only when the globe is shown. The rest of the app is about 120 KB gzipped, plus about 190 KB for charts when first used.
+- **The Cesium ion token is visible** in the shipped JavaScript, as on any static site. It is limited by scope and allowed URLs (see above).
+- **English only,** with times in each place's own time zone.
+
+## Future work
+
+- Observed radar and satellite layers, if a provider with browser access and suitable terms becomes available.
+- More official warning feeds, which would need a small server for providers that block browser requests.
+- Testing on Safari and on real phones and tablets.
+- A forecast archive, if Tempest ever gets a server, to verify forecasts against stations as well as reanalysis.
 
 ## Deployment
 
