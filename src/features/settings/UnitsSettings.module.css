@@ -95,6 +95,13 @@
   cursor: pointer;
 }
 
+@media (pointer: coarse) {
+  .link {
+    min-height: 1.5rem;
+    padding: 0.125rem var(--space-1);
+  }
+}
+
 .link:hover {
   color: var(--text-1);
 }

@@ -53,6 +53,8 @@
 
 .more {
   align-self: flex-start;
+  /* At least 24 px tall as a touch target. */
+  padding-block: var(--space-1);
   font-size: var(--text-sm);
 }
 
