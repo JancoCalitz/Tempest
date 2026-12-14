@@ -19,7 +19,7 @@ export function AboutPrivacy() {
         </a>{' '}
         for the area in view, without your selected place.
       </p>
-      <p>Units, saved places, display settings and loaded normals are kept in this browser only.</p>
+      <p>Units, saved places, display settings, fishing limits and loaded normals are kept in this browser only.</p>
       <p>
         Tempest is a personal, non-commercial project and not a warning authority.{' '}
         <a href="https://github.com/JancoCalitz/Tempest#known-limitations" target="_blank" rel="noreferrer">
