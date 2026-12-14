@@ -56,6 +56,13 @@
   font-size: var(--text-md);
 }
 
+.blockQualifier {
+  margin-left: var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-regular);
+  color: var(--text-3);
+}
+
 .scroll {
   overflow-x: auto;
   overscroll-behavior-x: contain;

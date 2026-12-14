@@ -34,6 +34,7 @@ import {
   type HourlyMetric,
 } from '../charts/forecastCharts'
 import { CompareView } from '../compare/Compare'
+import { ModelSignals } from '../alerts/ModelSignals'
 import { OfficialWarnings } from '../alerts/OfficialWarnings'
 import { SaveToggle } from '../places/SaveToggle'
 import { placeLabel, placeSubtitle } from '../search/place'
@@ -132,6 +133,13 @@ function ForecastPage({ forecast }: { forecast: Forecast }) {
           <OfficialWarnings place={selected} timeZone={forecast.timezone} />
         </section>
       )}
+
+      <section aria-labelledby="signals-heading" className={styles.block}>
+        <h3 id="signals-heading" className={styles.blockTitle}>
+          Model signals <span className={styles.blockQualifier}>not warnings</span>
+        </h3>
+        <ModelSignals forecast={forecast} now={now} />
+      </section>
 
       <NowDetails forecast={forecast} now={now} />
 

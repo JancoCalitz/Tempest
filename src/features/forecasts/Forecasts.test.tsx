@@ -67,6 +67,21 @@ describe('Forecasts page', () => {
     expect(value('Wind')).toBe('12 km/h from W')
   })
 
+  it('keeps model signals apart from official warnings, with their rules', async () => {
+    api.fetchForecast.mockResolvedValue(synthetic())
+    setup()
+    await userEvent.click(screen.getByRole('button', { name: 'pick' }))
+    const warnings = await screen.findByRole('region', { name: 'Official warnings' })
+    // London: no connected official feed, said as such.
+    expect(within(warnings).getByText('No official warning feed is connected for this location.')).toBeInTheDocument()
+
+    const signals = screen.getByRole('region', { name: /Model signals not warnings/ })
+    expect(within(signals).getByText(/These are not warnings/)).toBeInTheDocument()
+    expect(within(signals).getByRole('heading', { name: 'Gale-force wind' })).toBeInTheDocument()
+    expect(within(signals).getAllByText(/No hours meet this rule in the next 72 hours/)).toHaveLength(3)
+    expect(within(signals).getByText(/There is no hail indicator/)).toBeInTheDocument()
+  })
+
   it('charts one hourly variable at a time, with a text alternative', async () => {
     api.fetchForecast.mockResolvedValue(synthetic())
     setup()
