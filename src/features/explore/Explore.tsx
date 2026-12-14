@@ -10,6 +10,7 @@ import { OfficialWarnings } from '../alerts/OfficialWarnings'
 import { SavedPlacesList } from '../places/SavedPlacesList'
 import { SaveToggle } from '../places/SaveToggle'
 import { placeLabel, placeSubtitle } from '../search/place'
+import { AboutPrivacy } from '../settings/AboutPrivacy'
 import { GlobeQualitySetting } from '../settings/GlobeQualitySetting'
 import { UnitsSettings } from '../settings/UnitsSettings'
 import { CurrentConditions } from '../weather/CurrentConditions'
@@ -90,6 +91,9 @@ export function ExplorePanel() {
       </Section>
       <Section heading="Display">
         <GlobeQualitySetting />
+      </Section>
+      <Section heading="About and privacy">
+        <AboutPrivacy />
       </Section>
     </>
   )

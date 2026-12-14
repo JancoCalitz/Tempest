@@ -1,0 +1,25 @@
+import styles from './AboutPrivacy.module.css'
+
+/** What leaves the browser, and to whom. Kept factual and short. */
+export function AboutPrivacy() {
+  return (
+    <div className={styles.about}>
+      <p>
+        Tempest has no accounts, no server of its own and no analytics. To fetch data, your browser sends the place you
+        search for, or the coordinates you select, directly to{' '}
+        <a href="https://open-meteo.com/en/terms" target="_blank" rel="noreferrer">
+          Open-Meteo
+        </a>
+        , and to the national weather service that covers it (US, Canada or Germany) for warnings. Globe imagery comes
+        from Cesium ion, or from a low-resolution map bundled with the app when ion is unavailable.
+      </p>
+      <p>Units, saved places, display settings and loaded normals are kept in this browser only.</p>
+      <p>
+        Tempest is a personal, non-commercial project and not a warning authority.{' '}
+        <a href="https://github.com/JancoCalitz/Tempest#known-limitations" target="_blank" rel="noreferrer">
+          Known limitations
+        </a>
+      </p>
+    </div>
+  )
+}
