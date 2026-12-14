@@ -151,6 +151,19 @@ Hail risk is the **Significant Hail Parameter (SHIP)** from NOAA's Storm Predict
 - Approximations: Tempest uses model pressure levels, not a full sounding. The CAPE Open-Meteo reports does not say which parcel it lifts (SPC uses the most-unstable one). The parcel's moisture is the highest of the surface and the levels within 300 hPa above it, and the shear is from the 10 m wind to the wind interpolated to 6 km above ground.
 - The index was developed from US hail reports and has not been tested for southern Africa. An hour with any missing ingredient has no value, never zero. Official warnings come first; SAWS warnings that mention hail are tagged as such.
 
+## Fishing: sea conditions against your limits
+
+**Fishing** checks the next 48 hours at sea for the selected place against limits you set yourself. Search for a harbour or coastal town, or select a point at sea on the Explore globe.
+
+- **Data:** waves, swell, wind waves, surface current, sea temperature and sea level from Open-Meteo's [Marine API](https://open-meteo.com/en/docs/marine-weather-api), at the nearest sea cell. Wind, gusts and visibility come from Open-Meteo's weather model at its nearest sea cell. One check costs about 2 Open-Meteo calls and is cached for 10 minutes. The page shows where the sea forecast point is, how far it is from the selected point, and a warning when it is more than 25 km away.
+- **Inland:** where the marine model has no sea, the page says so. It never shows missing waves as calm.
+- **Your limits:** highest mean wind, highest gust, highest significant wave height, shortest wave period (0 turns it off) and daylight only. They are entered in your units, checked against sensible ranges, and stored in this browser's localStorage only. The starting values (25 km/h, 35 km/h, 1.5 m, 6 s, daylight only) are a starting point, not advice.
+- **Each hour** is within your limits, outside them (with the reasons in words), under a SAWS marine warning, or "cannot check" when the model sent no value for something you set a limit on. An hour with missing data is never counted as within your limits, but a known breach still counts. The hour strip shows status by pattern as well as colour; each hour can be opened for full detail, and a table lists them all.
+- **Windows:** runs of two or more consecutive hours within your limits are listed at the top.
+- **SAWS marine warnings come first.** Tempest checks its SAWS copy at the selected place and at the sea forecast point, because SAWS marine warning areas reach offshore. A Damaging Waves, Damaging Winds or Storm Surge warning marks every hour it covers as outside your limits, whatever the forecast says. Other SAWS warnings for the place are listed. Outside South Africa the page says no official marine feed is connected.
+- **Tides** are high and low water found in the model's hourly sea level (tide plus surge). Times are within about half an hour, heights are rough, and the page links to the SA Navy Hydrographic Office. They are not for navigation.
+- **Limits of the data:** wave models work on cells several kilometres wide and do not resolve harbour mouths, river bars, reefs or the surf line. Tempest only compares the forecast with your limits. It does not decide what is safe, and the page points to the SAWS marine forecast and the NSRI.
+
 ## Insights: history, anomalies and forecast verification
 
 **Insights** covers the selected place's recent climate and how well recent forecasts did. All history is **ERA5 reanalysis** from Open-Meteo's [Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api). ERA5 blends observations with a weather model on a 0.25° grid (about 25 km); it is not station data, and the page says so.
@@ -181,7 +194,7 @@ Tempest has no accounts, no server of its own and no analytics or tracking.
 
 - Your browser sends search text and selected coordinates directly to Open-Meteo for place search and weather data, and the coordinates to the US, Canadian or German weather service when Tempest checks warnings for a place they might cover. South African warnings come from Tempest's own copy, so no coordinates are sent for them. Those services see your IP address, as with any website.
 - Globe imagery is loaded from Cesium ion when a token is configured. The rain-now and satellite layers load map tiles from LibreWXR for the area in view; your selected place is not sent.
-- Units, saved places, display settings and loaded climate normals are stored in this browser's localStorage only. Clearing site data removes them.
+- Units, saved places, display settings, fishing limits and loaded climate normals are stored in this browser's localStorage only. Clearing site data removes them.
 
 ## Browser support and testing
 
@@ -204,11 +217,12 @@ Not yet checked: Safari itself and real phones and tablets. WebKit is Safari's e
 
 - **Model data, not observations.** "Now" is the model's estimate for the grid point, not a station reading. Forecast layers are model fields on a 1° grid.
 - **Observed rain over southern Africa is a satellite estimate, not radar,** because no South African radar data is openly available. It comes from a free best-effort service (LibreWXR) that may slow down or stop.
-- **Official warnings for four countries only:** the US, Canada, Germany and South Africa. Elsewhere Tempest says no feed is connected and links to the national services. South African warnings can lag SAWS by up to about half an hour.
+- **Official warnings for four countries only:** the US, Canada, Germany and South Africa. Elsewhere Tempest says no feed is connected and links to the national services. South African warnings come from a copy that GitHub refreshes every 15 minutes at best and often later, so they can lag SAWS.
 - **Open-Meteo free tier.** Non-commercial use only, up to 600 calls a minute and 10,000 a day per IP address. Forecast layers use about 121 calls per grid, and climate normals about 800 calls, once per place. Heavy use can hit the limits, and Tempest then shows the error.
 - **No forecast archive of its own.** Verification relies on Open-Meteo's archive, which starts in 2024 and compares with ERA5 reanalysis, not stations.
 - **Large globe download.** CesiumJS is about 1 MB gzipped, and Cesium's static files take 7.6 MB on the server. They load only when the globe is shown. The rest of the app is about 120 KB gzipped, plus about 190 KB for charts when first used.
 - **The Cesium ion token is visible** in the shipped JavaScript, as on any static site. It is limited by scope and allowed URLs (see above).
+- **Sea forecasts are coarse.** Wave models do not resolve harbours, bars, reefs or the surf line, and tides come from model sea level, not tide tables.
 - **English only,** with times in each place's own time zone.
 
 ## Future work
