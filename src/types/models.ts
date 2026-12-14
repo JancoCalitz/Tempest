@@ -11,7 +11,7 @@ export interface ModelInfo {
   name: string
   /** Who runs it. */
   centre: string
-  /** Horizontal grid spacing as published, e.g. "0.25° (about 25 km)". */
+  /** Horizontal grid spacing, e.g. "about 25 km". */
   grid: string
 }
 

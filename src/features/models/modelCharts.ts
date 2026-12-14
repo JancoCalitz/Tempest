@@ -24,6 +24,70 @@ export const MODEL_VARIABLES: { id: ModelVariable; label: string }[] = [
   { id: 'precipitation', label: 'Precipitation' },
 ]
 
+/** Chart height in pixels; label spacing depends on it. */
+export const MODEL_CHART_HEIGHT = 260
+/** Vertical space the plot area loses to the grid padding and the time axis labels. */
+const PLOT_INSET = 28 + 8 + 22
+const LABEL_GAP_PX = 14
+
+/** Axis bounds on a round step, so the data-to-pixel scale is known for label placement. */
+export function niceBounds(values: number[], zeroBased: boolean): { min: number; max: number } {
+  let lo = values.length ? Math.min(...values) : 0
+  let hi = values.length ? Math.max(...values) : 1
+  if (zeroBased) lo = Math.min(0, lo)
+  if (hi - lo < 1e-9) hi = lo + 1
+  const raw = (hi - lo) / 4
+  const mag = 10 ** Math.floor(Math.log10(raw))
+  const step = ([1, 2, 2.5, 5, 10].find((m) => m * mag >= raw) ?? 10) * mag
+  return { min: zeroBased ? Math.min(0, Math.floor(lo / step) * step) : Math.floor(lo / step) * step, max: Math.ceil(hi / step) * step }
+}
+
+/**
+ * Pixel offsets that keep end labels at least LABEL_GAP_PX apart: labels are
+ * sorted by their line's last value and pushed apart symmetrically, so each
+ * stays as close to its own line as the others allow.
+ */
+export function spreadLabels(
+  lastValues: (number | null)[],
+  pxPerUnit: number,
+  bounds?: { min: number; max: number },
+): number[] {
+  const items = lastValues
+    .map((v, i) => ({ i, y: v === null ? null : -v * pxPerUnit }))
+    .filter((it): it is { i: number; y: number } => it.y !== null)
+    .sort((a, b) => a.y - b.y)
+  // Clusters of touching labels, each stacked LABEL_GAP_PX apart and centred
+  // on the mean of its lines; merging repeats until no two clusters overlap.
+  const clusters: { ys: number[]; top: number }[] = []
+  const top = (ys: number[]) => ys.reduce((a, b) => a + b, 0) / ys.length - ((ys.length - 1) * LABEL_GAP_PX) / 2
+  for (const it of items) {
+    clusters.push({ ys: [it.y], top: it.y })
+    while (clusters.length > 1) {
+      const cur = clusters[clusters.length - 1]
+      const prev = clusters[clusters.length - 2]
+      if (prev.top + prev.ys.length * LABEL_GAP_PX <= cur.top) break
+      const ys = [...prev.ys, ...cur.ys]
+      clusters.splice(-2, 2, { ys, top: top(ys) })
+    }
+  }
+  const placed = clusters.flatMap((c) => c.ys.map((_, k) => c.top + k * LABEL_GAP_PX))
+  if (bounds) {
+    // Keep labels inside the plot: lift any that would sink into the time axis,
+    // then lower any pushed above the top, each time keeping the spacing.
+    const bottom = -bounds.min * pxPerUnit - LABEL_GAP_PX / 3
+    const topEdge = -bounds.max * pxPerUnit + LABEL_GAP_PX / 3
+    for (let k = placed.length - 1; k >= 0; k--) {
+      placed[k] = Math.min(placed[k], k === placed.length - 1 ? bottom : placed[k + 1] - LABEL_GAP_PX)
+    }
+    for (let k = 0; k < placed.length; k++) {
+      placed[k] = Math.max(placed[k], k === 0 ? topEdge : placed[k - 1] + LABEL_GAP_PX)
+    }
+  }
+  const offsets = lastValues.map(() => 0)
+  items.forEach((it, k) => (offsets[it.i] = placed[k] - it.y))
+  return offsets
+}
+
 /** A chosen model and its fixed colour slot: removing one model never repaints the others. */
 export interface SelectedModel {
   info: ModelInfo
@@ -177,6 +241,12 @@ export function buildModelComparison(
   const isDayStart = (k: number) =>
     def.daily || k === 0 || dayKey(forecast.times[indices[k]], tz) !== dayKey(forecast.times[indices[k - 1]], tz)
 
+  const known = series.flatMap((values) => values.filter((v): v is number => v !== null))
+  const bounds = niceBounds(known, def.zeroBased)
+  const pxPerUnit = (MODEL_CHART_HEIGHT - PLOT_INSET) / (bounds.max - bounds.min)
+  const lastValues = series.map((values) => [...values].reverse().find((v) => v !== null) ?? null)
+  const labelOffsets = spreadLabels(lastValues, pxPerUnit, bounds)
+
   const valueText = (v: Value) => (v === null ? NO_DATA : `${fmt(v, digits)}${sep}${unit}`)
   const frame: Frame = {
     categories,
@@ -190,8 +260,8 @@ export function buildModelComparison(
       return tooltipHtml(title, rows)
     },
     unit,
-    scale: !def.zeroBased,
-    yMin: def.zeroBased ? 0 : undefined,
+    yMin: bounds.min,
+    yMax: bounds.max,
   }
 
   const bandSeries =
@@ -234,8 +304,14 @@ export function buildModelComparison(
       lineStyle: { width: 2, color: s.color, type: s.line },
       itemStyle: { color: s.color },
       // Direct labels: identity never rests on colour or the legend alone.
-      endLabel: { show: true, formatter: m.info.name, color: CHART.text2, fontSize: 11, distance: 6 },
-      labelLayout: { moveOverlap: 'shiftY' },
+      endLabel: {
+        show: true,
+        formatter: m.info.name,
+        color: CHART.text2,
+        fontSize: 11,
+        distance: 6,
+        offset: [0, labelOffsets[j]],
+      },
       emphasis: { disabled: true },
       z: 3,
     }

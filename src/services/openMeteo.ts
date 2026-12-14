@@ -522,12 +522,12 @@ interface ModelSpec extends ModelInfo {
  * Run times: https://open-meteo.com/en/docs/model-updates
  */
 const MODEL_SPECS: ModelSpec[] = [
-  { id: 'ecmwf', name: 'ECMWF IFS', centre: 'ECMWF (European Centre)', grid: '0.25° (about 25 km)', api: 'ecmwf_ifs025', meta: 'ecmwf_ifs025' },
-  { id: 'gfs', name: 'NOAA GFS', centre: 'NOAA NCEP (United States)', grid: '0.11–0.25° (13–25 km)', api: 'gfs_global', meta: 'ncep_gfs025' },
-  { id: 'icon', name: 'DWD ICON', centre: 'Deutscher Wetterdienst (Germany)', grid: 'about 13 km', api: 'icon_global', meta: 'dwd_icon_global_native' },
-  { id: 'ukmo', name: 'Met Office', centre: 'UK Met Office', grid: 'about 10 km', api: 'ukmo_global_deterministic_10km', meta: 'ukmo_global_deterministic_10km' },
-  { id: 'arpege', name: 'ARPEGE', centre: 'Météo-France', grid: '0.25° (about 25 km)', api: 'meteofrance_arpege_world', meta: 'meteofrance_arpege_world025' },
-  { id: 'jma', name: 'JMA GSM', centre: 'Japan Meteorological Agency', grid: '0.5° (about 55 km)', api: 'jma_gsm', meta: 'jma_gsm' },
+  { id: 'ecmwf', name: 'ECMWF IFS', centre: 'ECMWF, Europe', grid: 'about 25 km', api: 'ecmwf_ifs025', meta: 'ecmwf_ifs025' },
+  { id: 'gfs', name: 'NOAA GFS', centre: 'NOAA, United States', grid: '13–25 km', api: 'gfs_global', meta: 'ncep_gfs025' },
+  { id: 'icon', name: 'DWD ICON', centre: 'DWD, Germany', grid: 'about 13 km', api: 'icon_global', meta: 'dwd_icon_global_native' },
+  { id: 'ukmo', name: 'Met Office', centre: 'Met Office, United Kingdom', grid: 'about 10 km', api: 'ukmo_global_deterministic_10km', meta: 'ukmo_global_deterministic_10km' },
+  { id: 'arpege', name: 'ARPEGE', centre: 'Météo-France', grid: 'about 25 km', api: 'meteofrance_arpege_world', meta: 'meteofrance_arpege_world025' },
+  { id: 'jma', name: 'JMA GSM', centre: 'JMA, Japan', grid: 'about 55 km', api: 'jma_gsm', meta: 'jma_gsm' },
 ]
 
 export const MODELS: ModelInfo[] = MODEL_SPECS.map(({ id, name, centre, grid }) => ({ id, name, centre, grid }))

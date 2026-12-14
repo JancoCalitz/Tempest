@@ -13,7 +13,8 @@ import { DetailPanel } from './components/DetailPanel'
 import { TimelineBar } from './features/timeline/TimelineBar'
 import { ExplorePanel, ExploreSummary } from './features/explore/Explore'
 import { ForecastsWorkspace } from './features/forecasts/Forecasts'
-import { InsightsWorkspace, LabWorkspace } from './features/placeholders'
+import { LabWorkspace } from './features/models/Lab'
+import { InsightsWorkspace } from './features/placeholders'
 import { LayersProvider } from './features/layers/LayersProvider'
 import { GlobeView } from './features/globe/GlobeView'
 import { RadarPanel, RadarSummary } from './features/radar/Radar'
@@ -73,7 +74,7 @@ function Tempest() {
       workspaceFooter={section.timeline ? <TimelineBar /> : undefined}
       // Sections without a globe or location view jump to Explore so the choice is visible.
       onPlaceChosen={() => {
-        if (route === 'lab' || route === 'insights') navigate('explore')
+        if (route === 'insights') navigate('explore')
       }}
       details={
         section.panel && (
