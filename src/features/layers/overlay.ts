@@ -12,7 +12,7 @@ export interface GlobeOverlay {
 }
 
 export function buildOverlay(layer: GridLayer, field: GridField, timeIndex: number, opacity: number): GlobeOverlay {
-  const values = field.values[layer.variable][timeIndex] ?? []
+  const values = field.values[layer.variable]?.[timeIndex] ?? []
   return { raster: renderRaster(field, values, layer.scale, opacity), opacity, bounds: field.bounds }
 }
 
@@ -36,5 +36,5 @@ export function sampleAt(field: GridField, layer: GridLayer, timeIndex: number, 
   })
   // Outside the grid there is no value, not a nearest-edge guess.
   if (best < 0 || bestDistance > field.spacing) return null
-  return { cell: field.cells[best], value: field.values[layer.variable][timeIndex]?.[best] ?? null }
+  return { cell: field.cells[best], value: field.values[layer.variable]?.[timeIndex]?.[best] ?? null }
 }

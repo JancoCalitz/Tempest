@@ -4,6 +4,8 @@
 // Canonical units: °C, km/h, mm, hPa, %. Conversion happens only at display
 // time (src/utils/units.ts). A `null` value means "no data", never zero.
 
+import type { HailEstimate } from '../utils/hail'
+
 /** A location the user chose — from search or by clicking the globe. */
 export interface Place {
   lat: number
@@ -102,7 +104,7 @@ export interface Forecast {
 }
 
 /** Variables sampled on the regional forecast grid. */
-export type GridVariable = 'temperature' | 'precipitation' | 'cloudCover'
+export type GridVariable = 'temperature' | 'precipitation' | 'cloudCover' | 'hail'
 
 /** One grid sample: its requested point and the cell it stands for. */
 export interface GridCell {
@@ -134,7 +136,18 @@ export interface GridField {
   cells: GridCell[]
   /** Valid times, hourly, starting at the current hour. */
   times: Date[]
-  /** values[variable][timeIndex][cellIndex]; null where the provider had no value. */
-  values: Record<GridVariable, (number | null)[][]>
+  /**
+   * values[variable][timeIndex][cellIndex]; null where the provider had no value.
+   * A field holds the variables its request asked for (the hail index comes separately).
+   */
+  values: Partial<Record<GridVariable, (number | null)[][]>>
+  source: DataSource
+}
+
+/** Hourly Significant Hail Parameter for one place (see utils/hail). */
+export interface HailForecast {
+  times: Date[]
+  /** One per time; null where an ingredient was missing (never zero). */
+  estimates: (HailEstimate | null)[]
   source: DataSource
 }

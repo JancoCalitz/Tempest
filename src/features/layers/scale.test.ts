@@ -64,4 +64,16 @@ describe('legend labels', () => {
   it('writes percentages without a space', () => {
     expect(bandLabel(gridLayer('cloud-cover')!.scale[1], 'percent', METRIC)).toBe('25 to 50%')
   })
+
+  it('writes a unitless index without a unit, at SPC’s reading points', () => {
+    const hail = gridLayer('hail')!
+    expect(hail.scale.map((b) => bandLabel(b, 'index', IMPERIAL))).toEqual([
+      'Below 0.5',
+      '0.5 to 1',
+      '1 to 2',
+      '2 to 4',
+      '4 and above',
+    ])
+    expect(hail.caveat).toMatch(/not a forecast that hail will fall/)
+  })
 })

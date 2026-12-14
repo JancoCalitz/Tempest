@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useSelection } from '../../app/selectionContext'
 import { fetchImageFrames, latestObserved, type ImageFrames } from '../../services/librewxr'
-import { WeatherServiceError, fetchGrid, gridCentre } from '../../services/openMeteo'
+import { WeatherServiceError, fetchGrid, fetchHailGrid, gridCentre } from '../../services/openMeteo'
 import { fetchSawsCopy } from '../../services/warnings'
 import type { GridField } from '../../types/weather'
 import { gridLayer, imageLayer } from './layerCatalog'
@@ -53,12 +53,15 @@ export function LayersProvider({ children }: { children: ReactNode }) {
   const active = gridLayer(selectedId)
   const image = imageLayer(selectedId)
   const centre = selected ? gridCentre(selected.lat, selected.lon) : null
-  const key = active && centre ? `${centre.lat},${centre.lon}#${attempt}` : null
+  // The hail index has its own, larger request; the other grid layers share one.
+  const hail = active?.variable === 'hail'
+  const key = active && centre ? `${hail ? 'hail:' : ''}${centre.lat},${centre.lon}#${attempt}` : null
 
   useEffect(() => {
     if (!key || !selected) return
     const controller = new AbortController()
-    fetchGrid(selected.lat, selected.lon, controller.signal).then(
+    const load = key.startsWith('hail:') ? fetchHailGrid : fetchGrid
+    load(selected.lat, selected.lon, controller.signal).then(
       (field) => setResult({ key, state: { status: 'ready', field } }),
       (err: unknown) => {
         if (controller.signal.aborted) return

@@ -80,6 +80,32 @@ const CLOUD_COVER: GridLayer = {
 }
 
 /**
+ * SPC's Significant Hail Parameter, from model levels (src/utils/hail.ts).
+ * Single-hue magenta, apart from the blues and the temperature ramp; below 0.5
+ * is left unfilled. The edges are SPC's reading points: 1 favourable, 4 very high.
+ */
+const HAIL: GridLayer = {
+  id: 'hail',
+  name: 'Hail risk (SHIP)',
+  kind: 'model-forecast',
+  status: 'available',
+  variable: 'hail',
+  quantity: 'index',
+  valueNote:
+    'Significant Hail Parameter, a NOAA Storm Prediction Center index, worked out by Tempest from the model forecast for the valid hour. Above 1 the air favours hail of 5 cm or larger if thunderstorms form; above 4 it is very favourable.',
+  caveat:
+    'A model-derived estimate of the hail environment, not a forecast that hail will fall: storms may not form at all. The index was developed from US hail reports and is not tested elsewhere, including southern Africa. Official warnings come first.',
+  source: OPEN_METEO,
+  scale: [
+    { min: null, max: 0.5, color: null },
+    { min: 0.5, max: 1, color: '#f3c4e4' },
+    { min: 1, max: 2, color: '#e07cc0' },
+    { min: 2, max: 4, color: '#c03d98' },
+    { min: 4, max: null, color: '#861a6b' },
+  ],
+}
+
+/**
  * Rain-rate edges (mm/h) of LibreWXR's "Universal Blue" colour steps, which
  * change every 5 dBZ from 10 dBZ. Converted with Marshall-Palmer (Z = 200 R^1.6),
  * the relation LibreWXR uses for the satellite estimate, so they are approximate.
@@ -130,7 +156,7 @@ const SATELLITE: ImageLayer = {
   source: LIBREWXR,
 }
 
-export const LAYERS: LayerDefinition[] = [RAIN_RATE, SATELLITE, PRECIPITATION, CLOUD_COVER, TEMPERATURE]
+export const LAYERS: LayerDefinition[] = [RAIN_RATE, SATELLITE, PRECIPITATION, HAIL, CLOUD_COVER, TEMPERATURE]
 
 export const GRID_LAYERS: GridLayer[] = LAYERS.filter((l): l is GridLayer => l.status === 'available')
 

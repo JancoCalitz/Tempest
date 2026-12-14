@@ -147,7 +147,9 @@ function LayerDetails({ layer, field }: { layer: GridLayer; field: GridField }) 
         ? formatTemperature(value, units.temperature)
         : layer.quantity === 'precipitation'
           ? formatPrecipitation(value, units.precipitation)
-          : formatPercent(value)
+          : layer.quantity === 'index'
+            ? value.toFixed(1)
+            : formatPercent(value)
 
   const span = GRID_SIZE * GRID_SPACING
   return (
@@ -175,6 +177,7 @@ function LayerDetails({ layer, field }: { layer: GridLayer; field: GridField }) 
           {layer.valueNote} A grid point can sit over sea or high ground and differ from conditions in the
           place itself; the Explore panel has the forecast for the exact location.
         </p>
+        {layer.caveat && <p className={styles.small}>{layer.caveat}</p>}
         <Legend layer={layer} />
       </Section>
       <Section heading="Coverage and source">

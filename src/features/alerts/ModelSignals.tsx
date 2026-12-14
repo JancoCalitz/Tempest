@@ -44,8 +44,8 @@ export function ModelSignals({ forecast, now }: { forecast: Forecast; now: Date 
           they will form.
         </p>
         <p>
-          There is no hail indicator. Hail codes (96 and 99) come only from models with an explicit hail forecast,
-          such as DWD ICON over central Europe, so for most places there is no reliable hail data to show.
+          Models rarely forecast hail itself (hail codes 96 and 99 come only from a few, such as DWD ICON over
+          central Europe). The hail risk section below rates the hail environment with a separate index instead.
         </p>
       </div>
     </div>
