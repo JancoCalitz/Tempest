@@ -83,6 +83,18 @@ describe('buildModelComparison', () => {
     expect(two.legend.map((l) => l.label)).toEqual(['ECMWF IFS', 'NOAA GFS', 'Range between models'])
   })
 
+  it('labels no end for a model without values, and says it has none', () => {
+    // JMA has no values at all here, as when a model lacks a variable.
+    const c = buildModelComparison('precipitation', forecast(), pick('ecmwf', 'jma'), METRIC, NOW)
+    const lines = (c.option.series as { name: string; endLabel?: { show: boolean } }[]).filter((x) => x.endLabel)
+    expect(lines.map((l) => [l.name, l.endLabel?.show])).toEqual([
+      ['ECMWF IFS', true],
+      ['JMA GSM', false],
+    ])
+    expect(c.legend.map((l) => l.label)).toContain('JMA GSM (no data)')
+    expect(c.description).toMatch(/No values from JMA GSM\./)
+  })
+
   it('starts the hourly chart at the current hour', () => {
     const later = new Date(START + 5.5 * 3_600_000)
     const c = buildModelComparison('temperature', forecast(), pick('ecmwf', 'gfs'), METRIC, later)

@@ -139,13 +139,15 @@ export function buildComparison(variable: CompareVariable, places: ComparedPlace
       lineStyle: { width: 2, color: s.color, type: s.line },
       itemStyle: { color: s.color },
       // Direct label at the line end: identity never depends on colour or the legend alone.
-      endLabel: { show: true, formatter: p.label, color: CHART.text2, fontSize: 11, distance: 6 },
+      endLabel: { show: data[i].some((v) => v !== null), formatter: p.label, color: CHART.text2, fontSize: 11, distance: 6 },
       labelLayout: { moveOverlap: 'shiftY' },
       emphasis: { focus: 'series' },
     }
   })
 
   const option: EChartsCoreOption = {
+    // No draw-in sweep: it slides end labels from a line's first point, which may be missing.
+    animation: false,
     textStyle: { fontFamily: CHART.sans, color: CHART.text2 },
     grid: { left: 8, right: 96, top: 28, bottom: 8, containLabel: true },
     tooltip: {

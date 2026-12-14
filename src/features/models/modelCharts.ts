@@ -304,8 +304,9 @@ export function buildModelComparison(
       lineStyle: { width: 2, color: s.color, type: s.line },
       itemStyle: { color: s.color },
       // Direct labels: identity never rests on colour or the legend alone.
+      // A series with no values has no end to label (ECharts would place it at NaN).
       endLabel: {
-        show: true,
+        show: lastValues[j] !== null,
         formatter: m.info.name,
         color: CHART.text2,
         fontSize: 11,
@@ -319,6 +320,9 @@ export function buildModelComparison(
 
   const option = base(frame, [...bandSeries, ...modelSeries])
   option.grid = { left: 8, right: 88, top: 28, bottom: 8, containLabel: true }
+  // No draw-in sweep: it slides end labels from each line's first point, which
+  // has no position when that point is missing.
+  option.animation = false
   if (def.daily) (option.xAxis as { boundaryGap: boolean }).boundaryGap = false
 
   // ---- table
@@ -361,14 +365,20 @@ export function buildModelComparison(
     const widest = measured.reduce((a, b) => (b.g > a.g ? b : a))
     gapText = ` Widest gap between models: ${fmt(widest.g, gapDigits)}${sep}${unit} on ${dayLabels[widest.k]}; on ${dayLabels[measured[0].k]} it is ${fmt(measured[0].g, gapDigits)}${sep}${unit}.`
   }
+  const empty = selected.filter((_, j) => lastValues[j] === null).map((m) => m.info.name)
+  const emptyText = empty.length ? ` No values from ${empty.join(', ')}.` : ''
   const endText = endings.map((e) => ` ${e.label} ends ${formatDay(e.ends, tz)} ${formatHour(e.ends, tz, units.clock)}.`).join('')
 
-  const legend: LegendItem[] = selected.map((m) => ({ label: m.info.name, color: SERIES[m.slot].color, style: SERIES[m.slot].line }))
+  const legend: LegendItem[] = selected.map((m, j) => ({
+    label: lastValues[j] === null ? `${m.info.name} (no data)` : m.info.name,
+    color: SERIES[m.slot].color,
+    style: SERIES[m.slot].line,
+  }))
   if (selected.length > 1) legend.push({ label: 'Range between models', color: CHART.bandKey, style: 'bar' })
 
   return {
     title: def.title,
-    description: `${def.title} for the next ${days.length} days: ${names}.${gapText}${endText}`,
+    description: `${def.title} for the next ${days.length} days: ${names}.${emptyText}${gapText}${endText}`,
     option,
     legend,
     unit,
