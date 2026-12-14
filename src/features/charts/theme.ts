@@ -15,6 +15,10 @@ export const CHART = {
   secondary: '#a3acb8',
   /** Lower-confidence wash. */
   wash: 'rgba(128, 139, 153, 0.08)',
+  /** Range between models: a neutral wash, so it never competes with the model hues. */
+  band: 'rgba(164, 174, 187, 0.16)',
+  /** The same band as a legend key, a touch stronger to stay visible at swatch size. */
+  bandKey: 'rgba(164, 174, 187, 0.4)',
   mono: '"IBM Plex Mono", ui-monospace, monospace',
   sans: '"IBM Plex Sans", system-ui, sans-serif',
 } as const
