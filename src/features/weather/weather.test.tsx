@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ForecastProvider } from '../../app/forecast'
 import { SelectionProvider } from '../../app/selection'
 import { useSelection } from '../../app/selectionContext'
@@ -50,6 +50,13 @@ function setup() {
 beforeEach(() => {
   api.fetchForecast.mockReset()
   localStorage.clear()
+  // The fixture's first hour is 2026-12-13T22:00Z (00:00 in Cape Town).
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-13T22:30:00Z'))
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 describe('current conditions', () => {
@@ -65,7 +72,7 @@ describe('current conditions', () => {
     expect(within(now).getByText('8 km/h from NW')).toBeInTheDocument()
     expect(within(now).getByText(/not a station reading/)).toBeInTheDocument()
     expect(within(now).getByText(/Valid 10:30 local time \(GMT\+2\)/)).toBeInTheDocument()
-    expect(within(now).getByRole('link', { name: 'Open-Meteo.com' })).toHaveAttribute('href', 'https://open-meteo.com/')
+    expect(screen.getByRole('link', { name: 'Open-Meteo.com' })).toHaveAttribute('href', 'https://open-meteo.com/')
     expect(screen.getByTestId('summary')).toHaveTextContent('Cape Town · 28 °C')
     expect(api.fetchForecast).toHaveBeenCalledOnce()
   })
@@ -101,5 +108,30 @@ describe('current conditions', () => {
     setup()
     await userEvent.click(screen.getByRole('button', { name: 'pick' }))
     expect(screen.getByText('Loading weather for this location').closest('[role=status]')).toHaveAttribute('aria-live', 'polite')
+  })
+})
+
+describe('hourly and daily in the panel', () => {
+  it('lists upcoming hours from now, keeping gaps as dashes', async () => {
+    api.fetchForecast.mockResolvedValue(forecast)
+    setup()
+    await userEvent.click(screen.getByRole('button', { name: 'pick' }))
+    const strip = await screen.findByRole('list', { name: 'Next 3 hours, local time' })
+    const items = within(strip).getAllByRole('listitem')
+    expect(items.map((li) => li.textContent)).toEqual([
+      'Now17°Chance of precipitation 0%',
+      '01:0016°Chance of precipitation —',
+      '02:00—Chance of precipitation 5%',
+    ])
+  })
+
+  it('shows the days with low and high and links to the full forecast', async () => {
+    api.fetchForecast.mockResolvedValue(forecast)
+    setup()
+    await userEvent.click(screen.getByRole('button', { name: 'pick' }))
+    const days = await screen.findByRole('region', { name: 'Next 7 days' })
+    const rows = within(days).getAllByRole('row').slice(1)
+    expect(rows.map((r) => r.textContent)).toEqual(['TodayOvercast0%14°29°', 'TomorrowOvercast—15°27°'])
+    expect(within(days).getByRole('link', { name: /Full forecast/ })).toHaveAttribute('href', '#/forecasts')
   })
 })

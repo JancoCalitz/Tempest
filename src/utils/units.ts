@@ -59,14 +59,16 @@ export function formatTemperature(celsius: number | null, unit: TemperatureUnit,
   return withUnit ? `${v} ${UNIT_LABELS.temperature[unit]}` : `${v}°`
 }
 
-export function formatWind(kmh: number | null, unit: WindUnit): string {
+export function formatWind(kmh: number | null, unit: WindUnit, withUnit = true): string {
   if (kmh === null) return NO_DATA
-  return `${round(convertWind(kmh, unit), unit === 'ms' ? 1 : 0)} ${UNIT_LABELS.wind[unit]}`
+  const v = round(convertWind(kmh, unit), unit === 'ms' ? 1 : 0)
+  return withUnit ? `${v} ${UNIT_LABELS.wind[unit]}` : v
 }
 
-export function formatPrecipitation(mm: number | null, unit: PrecipitationUnit): string {
+export function formatPrecipitation(mm: number | null, unit: PrecipitationUnit, withUnit = true): string {
   if (mm === null) return NO_DATA
-  return `${round(convertPrecipitation(mm, unit), unit === 'in' ? 2 : 1)} ${UNIT_LABELS.precipitation[unit]}`
+  const v = round(convertPrecipitation(mm, unit), unit === 'in' ? 2 : 1)
+  return withUnit ? `${v} ${UNIT_LABELS.precipitation[unit]}` : v
 }
 
 export function formatPercent(value: number | null): string {

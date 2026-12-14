@@ -1,0 +1,41 @@
+import { useNow } from '../../app/useNow'
+import { useUnits } from '../../app/unitsContext'
+import type { DailyPoint, Forecast } from '../../types/weather'
+import { relativeDay } from '../../utils/time'
+import { formatPercent, formatTemperature } from '../../utils/units'
+import { describeWeather } from '../../utils/weatherCodes'
+import styles from './DailyList.module.css'
+
+/** Compact day-by-day list: conditions, chance of precipitation, low and high. */
+export function DailyList({ forecast, days }: { forecast: Forecast; days?: DailyPoint[] }) {
+  const now = useNow()
+  const { units } = useUnits()
+  const list = days ?? forecast.daily
+
+  return (
+    <table className={styles.table}>
+      <thead className="visually-hidden">
+        <tr>
+          <th scope="col">Day</th>
+          <th scope="col">Conditions</th>
+          <th scope="col">Chance of precipitation</th>
+          <th scope="col">Low</th>
+          <th scope="col">High</th>
+        </tr>
+      </thead>
+      <tbody>
+        {list.map((d) => (
+          <tr key={d.date.getTime()}>
+            <th scope="row" className={styles.day}>
+              {relativeDay(d.date, forecast.timezone, now)}
+            </th>
+            <td className={styles.conditions}>{describeWeather(d.weatherCode)}</td>
+            <td className={styles.rain}>{formatPercent(d.precipitationProbabilityMax)}</td>
+            <td className={styles.low}>{formatTemperature(d.temperatureMin, units.temperature, false)}</td>
+            <td className={styles.high}>{formatTemperature(d.temperatureMax, units.temperature, false)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}

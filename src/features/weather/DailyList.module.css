@@ -1,0 +1,51 @@
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.table tr + tr {
+  border-top: 1px solid var(--line);
+}
+
+.table th,
+.table td {
+  padding: var(--space-2) 0;
+  text-align: left;
+  font-weight: var(--weight-regular);
+}
+
+.day {
+  width: 5.5rem;
+  color: var(--text-1);
+  white-space: nowrap;
+}
+
+.conditions {
+  color: var(--text-2);
+  padding-right: var(--space-2);
+}
+
+.rain,
+.low,
+.high {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right !important;
+  white-space: nowrap;
+}
+
+.rain {
+  width: 3rem;
+  color: var(--data);
+}
+
+.low {
+  width: 2.75rem;
+  color: var(--text-3);
+}
+
+.high {
+  width: 2.75rem;
+  color: var(--text-1);
+}

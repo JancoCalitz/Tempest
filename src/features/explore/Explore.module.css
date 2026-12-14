@@ -50,3 +50,8 @@
   font-variant-numeric: tabular-nums;
   color: var(--text-3);
 }
+
+.more {
+  align-self: flex-start;
+  font-size: var(--text-sm);
+}
