@@ -1,0 +1,104 @@
+/*
+ * Desktop:  top bar over [rail | workspace | detail panel]
+ * Tablet:   top bar over [compact rail | workspace], panel as an overlay drawer
+ * Mobile:   full-height workspace with floating search, bottom sheet, bottom nav
+ */
+.shell {
+  display: grid;
+  height: 100dvh;
+  grid-template-columns: var(--rail-w) minmax(0, 1fr) var(--panel-w);
+  grid-template-rows: var(--topbar-h) minmax(0, 1fr);
+  grid-template-areas:
+    'top top top'
+    'rail work panel';
+  background: var(--ink-0);
+}
+
+.shell[data-layout='tablet'] {
+  grid-template-columns: var(--rail-w-compact) minmax(0, 1fr);
+  grid-template-areas:
+    'top top'
+    'rail work';
+}
+
+.shell[data-layout='mobile'] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'work'
+    'nav';
+}
+
+.topbar {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  padding-inline: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--line);
+  background: var(--ink-1);
+  z-index: var(--z-nav);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  /* Align the wordmark's mark with the rail's icon column on desktop. */
+  min-width: calc(var(--rail-w) - var(--space-4));
+  color: var(--text-1);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.01em;
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+}
+
+.brand:hover {
+  color: var(--text-1);
+}
+
+.shell[data-layout='tablet'] .brand {
+  min-width: auto;
+}
+
+.topbarEnd {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.rail {
+  grid-area: rail;
+  z-index: var(--z-nav);
+}
+
+.workspace {
+  grid-area: work;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.floatingSearch {
+  position: absolute;
+  inset: calc(var(--space-3) + env(safe-area-inset-top)) var(--space-3) auto;
+  z-index: var(--z-workspace-ui);
+}
+
+.workspaceFooter {
+  position: absolute;
+  inset: auto var(--space-4) var(--space-4);
+  z-index: var(--z-workspace-ui);
+}
+
+/* On mobile the sheet's collapsed peek sits at the bottom of the workspace. */
+.shell[data-layout='mobile'] .workspaceFooter {
+  inset: auto var(--space-3) calc(var(--sheet-peek, 5.5rem) + var(--space-3));
+}
+
+.bottomnav {
+  grid-area: nav;
+  z-index: var(--z-nav);
+}

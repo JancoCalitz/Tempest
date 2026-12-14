@@ -1,10 +1,45 @@
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { act, render, screen, within } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
 import App from './App'
 
-describe('App', () => {
-  it('renders the Tempest name', () => {
+async function goTo(hash: string) {
+  await act(async () => {
+    window.location.hash = hash
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+  })
+}
+
+describe('App shell', () => {
+  afterEach(() => {
+    window.location.hash = ''
+  })
+
+  it('shows the brand, UTC clock and all five sections', () => {
     render(<App />)
-    expect(screen.getByText('Tempest')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Tempest' })).toBeInTheDocument()
+    expect(screen.getByText('UTC')).toBeInTheDocument()
+
+    const nav = screen.getByRole('navigation', { name: 'Sections' })
+    const labels = within(nav)
+      .getAllByRole('link')
+      .map((a) => a.textContent)
+    expect(labels).toEqual(['Explore', 'Radar', 'Forecasts', 'Lab', 'Insights'])
+  })
+
+  it('marks the current section and follows navigation', async () => {
+    render(<App />)
+    const nav = screen.getByRole('navigation', { name: 'Sections' })
+    expect(within(nav).getByRole('link', { name: 'Explore' })).toHaveAttribute('aria-current', 'page')
+
+    await goTo('#/lab')
+    expect(within(nav).getByRole('link', { name: 'Lab' })).toHaveAttribute('aria-current', 'page')
+    expect(within(nav).getByRole('link', { name: 'Explore' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('keeps search visibly disabled until geocoding exists', () => {
+    render(<App />)
+    const search = screen.getByRole('searchbox', { name: 'Search places' })
+    expect(search).toBeDisabled()
+    expect(search).toHaveAccessibleDescription('Available once live weather is connected')
   })
 })
