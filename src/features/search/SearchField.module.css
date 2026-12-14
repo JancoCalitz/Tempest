@@ -1,0 +1,119 @@
+.field {
+  position: relative;
+  width: min(100%, 26rem);
+}
+
+.input {
+  width: 100%;
+  height: 2.25rem;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--ink-0);
+  font-size: var(--text-sm);
+  transition: border-color var(--dur-fast) var(--ease-out);
+}
+
+.input::placeholder {
+  color: var(--text-3);
+}
+
+.input:hover {
+  border-color: var(--text-3);
+}
+
+.input:focus-visible {
+  border-color: var(--signal);
+  box-shadow: none;
+}
+
+@media (pointer: coarse) {
+  .input {
+    height: var(--hit-min);
+  }
+}
+
+.floating .input {
+  background: var(--ink-1);
+}
+
+/* ---- Results popup ---- */
+.popup {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  right: 0;
+  z-index: var(--z-sheet);
+  max-height: min(24rem, 60dvh);
+  overflow-y: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--ink-1);
+}
+
+.popup[hidden] {
+  display: none;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list:empty {
+  display: none;
+}
+
+.option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: var(--hit-min);
+  justify-content: center;
+  padding: var(--space-2) var(--space-3);
+  cursor: pointer;
+}
+
+.option + .option {
+  border-top: 1px solid var(--line);
+}
+
+.option[aria-selected='true'] {
+  background: var(--ink-3);
+  box-shadow: inset 2px 0 0 var(--signal);
+}
+
+.name {
+  font-size: var(--text-sm);
+  color: var(--text-1);
+}
+
+.subtitle {
+  font-size: var(--text-xs);
+  color: var(--text-3);
+}
+
+.message {
+  padding: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+
+.error {
+  color: var(--danger);
+}
+
+.retry {
+  margin-top: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.retry:hover {
+  background: var(--ink-3);
+}

@@ -43,7 +43,7 @@ export default function App() {
 }
 
 function Tempest() {
-  const [route] = useHashRoute()
+  const [route, navigate] = useHashRoute()
   const layout = useLayout()
   const section = SECTIONS[route]
 
@@ -53,6 +53,10 @@ function Tempest() {
       layout={layout}
       workspace={section.workspace}
       workspaceFooter={section.timeline ? <TimelineBar /> : undefined}
+      // Sections without a location view jump to Explore so the choice is visible.
+      onPlaceChosen={() => {
+        if (route !== 'explore' && route !== 'forecasts') navigate('explore')
+      }}
       details={
         section.panel && (
           // key: reset drawer/sheet state when switching sections

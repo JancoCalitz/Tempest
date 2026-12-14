@@ -1,6 +1,7 @@
-import { Component, lazy, Suspense, useState, type ReactNode } from 'react'
+import { Component, lazy, Suspense, useCallback, useState, type ReactNode } from 'react'
 import { useSelection } from '../../app/selectionContext'
 import { ErrorState, LoadingState } from '../../components/States'
+import type { GeoPoint } from '../../utils/geo'
 import { WorkspaceMessage } from '../../components/WorkspaceMessage'
 import { imageryNote, type ImageryStatus } from './imagery'
 import { hasWebGL } from './webgl'
@@ -16,6 +17,7 @@ export function GlobeView() {
   const [webgl] = useState(hasWebGL)
   const [imagery, setImagery] = useState<ImageryStatus>({ kind: 'loading' })
   const { selected, select } = useSelection()
+  const selectPoint = useCallback((p: GeoPoint) => select({ ...p, origin: 'globe' }), [select])
 
   if (!webgl) {
     return (
@@ -39,7 +41,7 @@ export function GlobeView() {
           </WorkspaceMessage>
         }
       >
-        <CesiumGlobe onImageryStatus={setImagery} selected={selected} onSelect={select} />
+        <CesiumGlobe onImageryStatus={setImagery} selected={selected} onSelect={selectPoint} />
         {note && (
           <p className={styles.note} role="note">
             {note}

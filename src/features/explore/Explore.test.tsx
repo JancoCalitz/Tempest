@@ -8,7 +8,7 @@ import { ExplorePanel, ExploreSummary } from './Explore'
 function PickCapeTown() {
   const { select } = useSelection()
   return (
-    <button type="button" onClick={() => select({ lat: -33.9249, lon: 18.4241 })}>
+    <button type="button" onClick={() => select({ lat: -33.9249, lon: 18.4241, origin: 'globe' })}>
       pick
     </button>
   )
