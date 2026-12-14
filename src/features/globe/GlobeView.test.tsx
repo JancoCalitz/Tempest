@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { useEffect } from 'react'
 import { describe, expect, it, vi } from 'vitest'
+import { SavedPlacesProvider } from '../../app/savedPlaces'
 import { SelectionProvider } from '../../app/selection'
 import { imageryNote, readIonToken, type ImageryStatus } from './imagery'
 
@@ -18,9 +19,11 @@ vi.mock('./CesiumGlobe', () => ({
 
 const { GlobeView: Bare } = await import('./GlobeView')
 const GlobeView = () => (
-  <SelectionProvider>
-    <Bare />
-  </SelectionProvider>
+  <SavedPlacesProvider>
+    <SelectionProvider>
+      <Bare />
+    </SelectionProvider>
+  </SavedPlacesProvider>
 )
 
 describe('GlobeView', () => {

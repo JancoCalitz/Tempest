@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ForecastProvider } from '../../app/forecast'
+import { SavedPlacesProvider } from '../../app/savedPlaces'
 import { SelectionProvider } from '../../app/selection'
 import { useSelection } from '../../app/selectionContext'
 import type { Forecast } from '../../types/weather'
@@ -33,12 +34,14 @@ function Pick() {
 
 function setup() {
   render(
-    <SelectionProvider>
-      <ForecastProvider>
-        <Pick />
-        <ForecastsWorkspace />
-      </ForecastProvider>
-    </SelectionProvider>,
+    <SavedPlacesProvider>
+      <SelectionProvider>
+        <ForecastProvider>
+          <Pick />
+          <ForecastsWorkspace />
+        </ForecastProvider>
+      </SelectionProvider>
+    </SavedPlacesProvider>,
   )
 }
 

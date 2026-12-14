@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
+import { SavedPlacesProvider } from '../../app/savedPlaces'
 import { SelectionProvider } from '../../app/selection'
 import { useSelection } from '../../app/selectionContext'
 import { ExplorePanel, ExploreSummary } from './Explore'
@@ -16,13 +17,15 @@ function PickCapeTown() {
 
 function setup() {
   render(
-    <SelectionProvider>
-      <PickCapeTown />
-      <p data-testid="summary">
-        <ExploreSummary />
-      </p>
-      <ExplorePanel />
-    </SelectionProvider>,
+    <SavedPlacesProvider>
+      <SelectionProvider>
+        <PickCapeTown />
+        <p data-testid="summary">
+          <ExploreSummary />
+        </p>
+        <ExplorePanel />
+      </SelectionProvider>
+    </SavedPlacesProvider>,
   )
 }
 

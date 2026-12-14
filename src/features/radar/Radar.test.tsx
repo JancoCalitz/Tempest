@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { SavedPlacesProvider } from '../../app/savedPlaces'
 import { SelectionProvider } from '../../app/selection'
 import { useSelection } from '../../app/selectionContext'
 import { UnitsProvider } from '../../app/units'
@@ -51,15 +52,17 @@ function setup() {
   const user = userEvent.setup()
   render(
     <UnitsProvider>
-      <SelectionProvider>
-        <LayersProvider>
-          <Pick />
-          <output data-testid="summary">
-            <RadarSummary />
-          </output>
-          <RadarPanel />
-        </LayersProvider>
-      </SelectionProvider>
+      <SavedPlacesProvider>
+        <SelectionProvider>
+          <LayersProvider>
+            <Pick />
+            <output data-testid="summary">
+              <RadarSummary />
+            </output>
+            <RadarPanel />
+          </LayersProvider>
+        </SelectionProvider>
+      </SavedPlacesProvider>
     </UnitsProvider>,
   )
   return user

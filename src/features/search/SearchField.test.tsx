@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { SavedPlacesProvider } from '../../app/savedPlaces'
 import { SelectionProvider } from '../../app/selection'
 import { useSelection } from '../../app/selectionContext'
 import type { Place } from '../../types/weather'
@@ -31,10 +32,12 @@ function SelectedName() {
 
 function setup(onChosen = vi.fn()) {
   render(
-    <SelectionProvider>
-      <SearchField onChosen={onChosen} />
-      <SelectedName />
-    </SelectionProvider>,
+    <SavedPlacesProvider>
+      <SelectionProvider>
+        <SearchField onChosen={onChosen} />
+        <SelectedName />
+      </SelectionProvider>
+    </SavedPlacesProvider>,
   )
   return { input: screen.getByRole('combobox', { name: 'Search places' }), onChosen }
 }

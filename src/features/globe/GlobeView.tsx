@@ -1,4 +1,5 @@
 import { Component, lazy, Suspense, useCallback, useMemo, useState, type ReactNode } from 'react'
+import { useSavedPlaces } from '../../app/savedPlacesContext'
 import { useSelection } from '../../app/selectionContext'
 import { ErrorState, LoadingState } from '../../components/States'
 import type { GeoPoint } from '../../utils/geo'
@@ -20,6 +21,7 @@ export function GlobeView() {
   const [webgl] = useState(hasWebGL)
   const [imagery, setImagery] = useState<ImageryStatus>({ kind: 'loading' })
   const { selected, select } = useSelection()
+  const { places } = useSavedPlaces()
   const selectPoint = useCallback((p: GeoPoint) => select({ ...p, origin: 'globe' }), [select])
   const { active, grid, timeIndex, opacity } = useLayers()
   const field = grid.status === 'ready' ? grid.field : null
@@ -50,7 +52,7 @@ export function GlobeView() {
           </WorkspaceMessage>
         }
       >
-        <CesiumGlobe onImageryStatus={setImagery} selected={selected} onSelect={selectPoint} overlay={overlay} />
+        <CesiumGlobe onImageryStatus={setImagery} selected={selected} onSelect={selectPoint} overlay={overlay} saved={places} />
         <div className={styles.overlays}>
           {note && (
             <p className={styles.note} role="note">

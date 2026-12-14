@@ -1,6 +1,7 @@
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SavedPlacesProvider } from '../../app/savedPlaces'
 import { SelectionProvider } from '../../app/selection'
 import { useSelection } from '../../app/selectionContext'
 import { UnitsProvider } from '../../app/units'
@@ -57,12 +58,14 @@ function setup() {
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
   render(
     <UnitsProvider>
-      <SelectionProvider>
-        <LayersProvider>
-          <Controls />
-          <TimelineBar />
-        </LayersProvider>
-      </SelectionProvider>
+      <SavedPlacesProvider>
+        <SelectionProvider>
+          <LayersProvider>
+            <Controls />
+            <TimelineBar />
+          </LayersProvider>
+        </SelectionProvider>
+      </SavedPlacesProvider>
     </UnitsProvider>,
   )
   return user
