@@ -12,6 +12,7 @@ import {
   parseNws,
   parseSawsCopy,
   sawsAlertsAt,
+  SAWS_RELAY_URL,
 } from './warnings'
 
 const square = (w: number, s: number, e: number, n: number) => [
@@ -169,7 +170,7 @@ describe('fetchWarnings', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('reads South African warnings from the published SAWS copy, dated when SAWS was read', async () => {
+  it('reads South African warnings through the SAWS relay, dated when SAWS was read', async () => {
     const retrievedAt = new Date(Date.now() - 20 * 60_000).toISOString()
     fetchMock.mockResolvedValue(
       json({
@@ -188,8 +189,8 @@ describe('fetchWarnings', () => {
       }),
     )
     const [outcome] = await fetchWarnings({ lat: -25.75, lon: 28.19, countryCode: 'ZA', origin: 'search' })
-    expect(String(fetchMock.mock.calls[0][0])).toMatch(/data\/saws-warnings\.json$/)
-    expect(fetchMock.mock.calls[0][1]).toMatchObject({ cache: 'no-store' })
+    expect(String(fetchMock.mock.calls[0][0])).toBe(SAWS_RELAY_URL)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(outcome).toMatchObject({ status: 'ok', retrievedAt: new Date(retrievedAt) })
     expect(outcome.status === 'ok' && outcome.alerts.map((a) => a.event)).toEqual(['Severe Thunderstorms'])
   })
