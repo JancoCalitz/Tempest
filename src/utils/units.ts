@@ -108,6 +108,21 @@ export function formatVisibility(metres: number | null, units: UnitPreferences):
   return km >= 10 ? 'Over 10 km' : `${round(km, km < 1 ? 1 : 0)} km`
 }
 
+/** Wave-height unit: feet when the user has chosen imperial precipitation (no separate length preference). */
+export function waveUnit(units: UnitPreferences): 'm' | 'ft' {
+  return units.precipitation === 'in' ? 'ft' : 'm'
+}
+
+export function convertWaveHeight(metres: number, units: UnitPreferences): number {
+  return waveUnit(units) === 'ft' ? metres / 0.3048 : metres
+}
+
+/** "1.5 m" or "4.9 ft". */
+export function formatWaveHeight(metres: number | null, units: UnitPreferences): string {
+  if (metres === null) return NO_DATA
+  return `${round(convertWaveHeight(metres, units), 1)} ${waveUnit(units)}`
+}
+
 /** "13 h 47 min" from seconds. */
 export function formatDuration(seconds: number | null): string {
   if (seconds === null || seconds < 0) return NO_DATA

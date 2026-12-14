@@ -46,6 +46,14 @@ export const ForecastsIcon = (p: IconProps) => (
   </Icon>
 )
 
+/** A fish hook. */
+export const FishingIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="12.5" cy="3.25" r="1.25" />
+    <path d="M12.5 4.5v7.25a3.75 3.75 0 0 1-7.5 0V9.5l2.25 2.25" />
+  </Icon>
+)
+
 export const LabIcon = (p: IconProps) => (
   <Icon {...p}>
     <path d="M2.5 12c2.5-6 5-6 7.5 0s5 6 7.5 0" />

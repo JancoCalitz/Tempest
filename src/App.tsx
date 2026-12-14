@@ -13,6 +13,7 @@ import { DetailPanel } from './components/DetailPanel'
 import { TimelineBar } from './features/timeline/TimelineBar'
 import { ExplorePanel, ExploreSummary } from './features/explore/Explore'
 import { ForecastsWorkspace } from './features/forecasts/Forecasts'
+import { FishingWorkspace } from './features/fishing/Fishing'
 import { LabWorkspace } from './features/models/Lab'
 import { InsightsWorkspace } from './features/insights/Insights'
 import { LayersProvider } from './features/layers/LayersProvider'
@@ -41,6 +42,7 @@ const SECTIONS: Record<Route, SectionConfig> = {
     timeline: true,
   },
   forecasts: { workspace: <ForecastsWorkspace /> },
+  fishing: { workspace: <FishingWorkspace /> },
   lab: { workspace: <LabWorkspace /> },
   insights: { workspace: <InsightsWorkspace /> },
 }
