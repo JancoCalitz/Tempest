@@ -1,3 +1,4 @@
+import type { ModelForecast, ModelId, ModelInfo, ModelRun, ModelSeries } from '../types/models'
 import type {
   CurrentConditions,
   DailyPoint,
@@ -135,6 +136,8 @@ export function clearOpenMeteoCache() {
   forecastCache.clear()
   searchCache.clear()
   gridCache.clear()
+  modelCache.clear()
+  runCache.clear()
 }
 
 // ------------------------------------------------------------- validation
@@ -500,4 +503,139 @@ export async function fetchGrid(lat: number, lon: number, signal?: AbortSignal):
   const field = parseGrid(body, centre, cells, new Date())
   gridCache.set(key, field)
   return field
+}
+
+// ------------------------------------------------------------------ models
+
+interface ModelSpec extends ModelInfo {
+  /** `models=` value for the forecast API. */
+  api: string
+  /** Domain name for the metadata API (run times). */
+  meta: string
+}
+
+/**
+ * Global deterministic models whose latest run time the provider reports.
+ * Regional "seamless" blends are left out on purpose: they switch source by
+ * location, so no single run time would describe them. GEM is left out
+ * because its metadata currently reports a run months old.
+ * Run times: https://open-meteo.com/en/docs/model-updates
+ */
+const MODEL_SPECS: ModelSpec[] = [
+  { id: 'ecmwf', name: 'ECMWF IFS', centre: 'ECMWF (European Centre)', grid: '0.25° (about 25 km)', api: 'ecmwf_ifs025', meta: 'ecmwf_ifs025' },
+  { id: 'gfs', name: 'NOAA GFS', centre: 'NOAA NCEP (United States)', grid: '0.11–0.25° (13–25 km)', api: 'gfs_global', meta: 'ncep_gfs025' },
+  { id: 'icon', name: 'DWD ICON', centre: 'Deutscher Wetterdienst (Germany)', grid: 'about 13 km', api: 'icon_global', meta: 'dwd_icon_global_native' },
+  { id: 'ukmo', name: 'Met Office', centre: 'UK Met Office', grid: 'about 10 km', api: 'ukmo_global_deterministic_10km', meta: 'ukmo_global_deterministic_10km' },
+  { id: 'arpege', name: 'ARPEGE', centre: 'Météo-France', grid: '0.25° (about 25 km)', api: 'meteofrance_arpege_world', meta: 'meteofrance_arpege_world025' },
+  { id: 'jma', name: 'JMA GSM', centre: 'Japan Meteorological Agency', grid: '0.5° (about 55 km)', api: 'jma_gsm', meta: 'jma_gsm' },
+]
+
+export const MODELS: ModelInfo[] = MODEL_SPECS.map(({ id, name, centre, grid }) => ({ id, name, centre, grid }))
+
+const MODEL_VARS = { temperature: 'temperature_2m', precipitation: 'precipitation', windSpeed: 'wind_speed_10m' } as const
+/** Local calendar days requested for the lab. */
+export const MODEL_DAYS = 7
+
+const META_URL = 'https://api.open-meteo.com/data'
+const modelCache = new TtlCache<ModelForecast>(FORECAST_TTL_MS)
+const runCache = new TtlCache<ModelRun>(FORECAST_TTL_MS)
+
+export function modelForecastUrl(lat: number, lon: number): string {
+  const params = new URLSearchParams({
+    latitude: lat.toFixed(4),
+    longitude: lon.toFixed(4),
+    hourly: Object.values(MODEL_VARS).join(','),
+    models: MODEL_SPECS.map((m) => m.api).join(','),
+    timezone: 'auto',
+    forecast_days: String(MODEL_DAYS),
+    timeformat: 'unixtime',
+  })
+  return `${FORECAST_URL}?${params}`
+}
+
+export function parseModelForecast(body: unknown, retrievedAt: Date): ModelForecast {
+  if (!isObject(body)) invalid('model body is not an object')
+  const timezone = str(body.timezone) ?? invalid('missing timezone')
+  const h = isObject(body.hourly) ? body.hourly : invalid('missing hourly block')
+  const rawTimes = Array.isArray(h.time) ? h.time : invalid('missing hourly times')
+  const times = rawTimes.map((t) => unixDate(t) ?? invalid('bad hourly time'))
+  const n = times.length
+
+  // Columns come back suffixed with the model: temperature_2m_ecmwf_ifs025.
+  // A model the provider omits, or hours past its range, stay null.
+  const series = Object.fromEntries(
+    MODEL_SPECS.map((m) => [
+      m.id,
+      {
+        temperature: column(h, `${MODEL_VARS.temperature}_${m.api}`, n).map(num),
+        precipitation: column(h, `${MODEL_VARS.precipitation}_${m.api}`, n).map(num),
+        windSpeed: column(h, `${MODEL_VARS.windSpeed}_${m.api}`, n).map(num),
+      },
+    ]),
+  ) as Record<ModelId, ModelSeries>
+
+  return {
+    gridLat: num(body.latitude) ?? invalid('missing latitude'),
+    gridLon: num(body.longitude) ?? invalid('missing longitude'),
+    timezone,
+    timezoneAbbreviation: str(body.timezone_abbreviation) ?? timezone,
+    times,
+    series,
+    source: { provider: 'Open-Meteo', url: OPEN_METEO_SITE, retrievedAt },
+  }
+}
+
+/** Hourly temperature, precipitation and wind from every model in MODELS. Cached for 10 minutes. */
+export async function fetchModelForecast(lat: number, lon: number, signal?: AbortSignal): Promise<ModelForecast> {
+  const key = forecastKey(lat, lon)
+  const cached = modelCache.get(key)
+  if (cached) return cached
+  const forecast = parseModelForecast(await getJson(modelForecastUrl(lat, lon), signal), new Date())
+  modelCache.set(key, forecast)
+  return forecast
+}
+
+export function modelRunUrl(model: ModelId): string {
+  const spec = MODEL_SPECS.find((m) => m.id === model) ?? invalid(`unknown model ${model}`)
+  return `${META_URL}/${spec.meta}/static/meta.json`
+}
+
+export function parseModelRun(model: ModelId, body: unknown): ModelRun {
+  if (!isObject(body)) invalid('model metadata is not an object')
+  const hours = (v: unknown) => {
+    const s = num(v)
+    return s === null || s <= 0 ? null : s / 3600
+  }
+  // The provider reports 0 for an unknown time.
+  const time = (v: unknown) => {
+    const d = unixDate(v)
+    return d && d.getTime() > 0 ? d : null
+  }
+  return {
+    model,
+    initialised: time(body.last_run_initialisation_time),
+    available: time(body.last_run_availability_time),
+    updateHours: hours(body.update_interval_seconds),
+    stepHours: hours(body.temporal_resolution_seconds),
+    dataEnd: time(body.data_end_time),
+  }
+}
+
+/** Latest run of one model (documented metadata API; not counted against limits). */
+export async function fetchModelRun(model: ModelId, signal?: AbortSignal): Promise<ModelRun> {
+  const cached = runCache.get(model)
+  if (cached) return cached
+  const run = parseModelRun(model, await getJson(modelRunUrl(model), signal))
+  runCache.set(model, run)
+  return run
+}
+
+/**
+ * A run is stale when it is older than two update cycles plus a day: the
+ * provider has stopped receiving that model, so its numbers are not current.
+ */
+export function isRunStale(run: ModelRun, now: Date): boolean {
+  if (!run.initialised) return false
+  const limit = ((run.updateHours ?? 6) * 2 + 24) * 3_600_000
+  return now.getTime() - run.initialised.getTime() > limit
 }
