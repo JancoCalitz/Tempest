@@ -87,7 +87,7 @@ Under **Radar → Layers**, choose one layer, each tagged **Observed** or **Fore
 
 LibreWXR is a best-effort service run by one person, with no uptime promise. If it fails, the layer says so and keeps the last frames it had, with their time. Tile URLs always point at the LibreWXR API.
 
-**Forecast layers** are precipitation, cloud cover and temperature at 2 m. With a place selected, Tempest loads an 11 × 11 grid of Open-Meteo forecasts, 1° apart, around it, and draws one cell per grid point for the next 48 hours. The covered area is outlined on the globe, and nothing is drawn outside it.
+**Forecast layers** are precipitation, hail risk, cloud cover and temperature at 2 m. With a place selected, Tempest loads an 11 × 11 grid of Open-Meteo forecasts, 1° apart, around it, and draws one cell per grid point for the next 48 hours. The covered area is outlined on the globe, and nothing is drawn outside it.
 
 The timeline steps through the chosen layer's times: hourly valid times for forecasts, 10-minute frames for rain now, in the selected place's timezone. You can play it at 1, 2 or 4 hours per second, use the step buttons, or use the arrow keys on the slider. The key on the globe and in the panel names every colour band, including "no fill" bands and missing data.
 
@@ -96,7 +96,7 @@ What these layers are, and are not:
 - Forecast layers are **model forecasts**, labelled as such, and never shown as observations.
 - Each cell shows the forecast for its centre point on a 1° grid, so coastlines and mountains are smoothed. The value for the nearest grid point can differ from the forecast for the exact place.
 - Open-Meteo's best-match forecast does not report a model run time.
-- One grid uses about 121 Open-Meteo calls; the free tier allows 600 a minute and 10,000 a day. Grid centres snap to a 3° lattice and are cached for 10 minutes, so nearby selections reuse one request. Nothing is requested until a layer is switched on.
+- One grid uses about 121 Open-Meteo calls; the hail-risk grid needs 22 variables per point, so it costs about 266. The free tier allows 600 a minute and 10,000 a day. Grid centres snap to a 3° lattice and are cached for 10 minutes, so nearby selections reuse one request. Nothing is requested until a layer is switched on.
 
 ## Model comparison lab
 
@@ -139,7 +139,17 @@ Three stated rules, applied to the next 72 hours of the Open-Meteo forecast:
 - **Heavy rain rate:** hours with more than 7.6 mm of precipitation, the AMS Glossary definition of heavy rain.
 - **Gale-force wind:** hours with a mean wind of 34 knots (63 km/h) or more, Beaufort force 8. The strongest gust is shown for context.
 
-A signal does not mean an event will happen, and no signal does not rule one out. Hours without data are counted and reported, never treated as calm. **There is no hail indicator**: Open-Meteo reports hail (codes 96 and 99) only from models with an explicit hail forecast, such as DWD ICON over central Europe, so most places have no reliable hail data.
+A signal does not mean an event will happen, and no signal does not rule one out. Hours without data are counted and reported, never treated as calm. Models rarely forecast hail itself: Open-Meteo reports hail codes (96 and 99) only from models with an explicit hail forecast, such as DWD ICON over central Europe. Tempest rates the hail environment with a separate index instead.
+
+## Hail risk
+
+Hail risk is the **Significant Hail Parameter (SHIP)** from NOAA's Storm Prediction Center, which Tempest works out from Open-Meteo's model forecast. It is a **model-derived index, not a hail forecast or a warning**: it rates whether the air would support hail of 5 cm or larger *if* thunderstorms form. Below 1 the environment does not favour significant hail, above 1 it does, and above 4 it is very favourable. Smaller hail can fall at any value.
+
+- **Forecasts** shows the highest value in the next 72 hours for the selected place, the highest per day (in words as well as numbers) and the ingredients behind the peak hour.
+- **Radar** offers it as a globe layer on the same 11 × 11 grid as the other forecast layers, for the next 48 hours.
+- The formula follows SHARPpy's implementation, which SPC checked: SHIP = −(MUCAPE × mixing ratio × 700–500 hPa lapse rate × 500 hPa temperature × 0–6 km shear) / 42,000,000, with SPC's limits and scaling.
+- Approximations: Tempest uses model pressure levels, not a full sounding. The CAPE Open-Meteo reports does not say which parcel it lifts (SPC uses the most-unstable one). The parcel's moisture is the highest of the surface and the levels within 300 hPa above it, and the shear is from the 10 m wind to the wind interpolated to 6 km above ground.
+- The index was developed from US hail reports and has not been tested for southern Africa. An hour with any missing ingredient has no value, never zero. Official warnings come first; SAWS warnings that mention hail are tagged as such.
 
 ## Insights: history, anomalies and forecast verification
 
