@@ -39,6 +39,23 @@ describe('App shell', () => {
     expect(within(nav).getByRole('link', { name: 'Explore' })).not.toHaveAttribute('aria-current')
   })
 
+  it('keeps one globe for the session: hidden, not rebuilt, in other sections', async () => {
+    render(<App />)
+    // Without WebGL the globe slot shows its error state, which stands in for it here.
+    const globe = screen.getByRole('heading', { name: '3D globe unavailable' })
+    await goTo('#/forecasts')
+    expect(globe).not.toBeVisible()
+    await goTo('#/explore')
+    expect(screen.getByRole('heading', { name: '3D globe unavailable' })).toBe(globe)
+    expect(globe).toBeVisible()
+  })
+
+  it('does not load the globe for a section opened directly', async () => {
+    await goTo('#/insights')
+    render(<App />)
+    expect(screen.queryByRole('heading', { name: '3D globe unavailable', hidden: true })).toBeNull()
+  })
+
   it('offers an enabled place search', () => {
     render(<App />)
     expect(screen.getByRole('combobox', { name: 'Search places' })).toBeEnabled()

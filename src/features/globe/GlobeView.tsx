@@ -69,6 +69,22 @@ export function GlobeView() {
   )
 }
 
+/**
+ * The globe, kept mounted once a globe section has been visited, and only hidden
+ * in the others. Returning to the globe is instant and keeps the camera.
+ */
+export function PersistentGlobe({ visible }: { visible: boolean }) {
+  const [wanted, setWanted] = useState(visible)
+  // Mount on first need (state adjusted during render); never unmount afterwards.
+  if (visible && !wanted) setWanted(true)
+  if (!wanted) return null
+  return (
+    <div className={styles.host} hidden={!visible}>
+      <GlobeView />
+    </div>
+  )
+}
+
 class GlobeErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false }
 
