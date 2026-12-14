@@ -34,11 +34,13 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // Lets @testing-library/react register its own afterEach cleanup.
+    globals: true,
     setupFiles: ['./src/test/setup.ts'],
     css: { modules: { classNameStrategy: 'non-scoped' } },
-    // Vitest 5's persistent module cache intermittently breaks the setup file's
-    // afterEach ("failed to find the current suite") after edits. The suite is
-    // small, so correctness beats the cache.
+    // Vitest 5.1's persistent module cache breaks runs after source edits
+    // ("Cannot read properties of undefined (reading 'config')"). The suite
+    // is small, so correctness beats the cache.
     fsModuleCache: false,
   },
 })
