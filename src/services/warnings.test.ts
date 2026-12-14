@@ -180,6 +180,29 @@ describe('fetchWarnings', () => {
     expect(outcome).toMatchObject({ status: 'ok', alerts: [], source: { id: 'nws' } })
   })
 
+  it('never reads a malformed feed as "no warnings"', async () => {
+    fetchMock.mockResolvedValue(json({ hello: 'world' }))
+    const [outcome] = await fetchWarnings({ lat: 39.74, lon: -104.99, countryCode: 'US', origin: 'search' })
+    expect(outcome).toMatchObject({
+      status: 'error',
+      message: 'US National Weather Service sent a response Tempest could not read.',
+    })
+  })
+
+  it('names rate limiting and server errors plainly', async () => {
+    const place = { lat: 39.74, lon: -104.99, countryCode: 'US', origin: 'search' } as const
+    fetchMock.mockResolvedValueOnce(new Response('', { status: 429 }))
+    expect((await fetchWarnings(place))[0]).toMatchObject({
+      status: 'error',
+      message: 'US National Weather Service is limiting requests right now. Try again shortly.',
+    })
+    fetchMock.mockResolvedValueOnce(new Response('<html>oops</html>', { status: 502 }))
+    expect((await fetchWarnings(place))[0]).toMatchObject({
+      status: 'error',
+      message: 'US National Weather Service returned HTTP 502.',
+    })
+  })
+
   it('reports a failing service on its own, and does not cache the failure', async () => {
     fetchMock.mockRejectedValueOnce(new TypeError('offline'))
     const place = { lat: 52.5, lon: 13.4, countryCode: 'DE', origin: 'search' } as const

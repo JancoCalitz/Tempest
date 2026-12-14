@@ -1,6 +1,7 @@
 import type { Place } from '../types/weather'
 import type { OfficialAlert, SourceOutcome, WarningSource, WarningSourceId } from '../types/warnings'
 import { WeatherServiceError } from './openMeteo'
+import { abortError, withTimeout } from './http'
 
 // Adapters for official warning feeds that are documented, free to reuse and
 // readable from a browser (CORS). Each maps the provider's alerts to
@@ -120,31 +121,52 @@ export function containsPoint(geometry: unknown, lon: number, lat: number): bool
 class OutOfBounds extends Error {}
 
 async function getJson(url: string, authority: string, signal?: AbortSignal, accept = 'application/json'): Promise<Json> {
-  const timeout = AbortSignal.timeout(TIMEOUT_MS)
-  const combined = signal ? AbortSignal.any([signal, timeout]) : timeout
+  const limit = withTimeout(signal, TIMEOUT_MS)
+  try {
+    return await readJson(url, authority, limit, accept)
+  } catch (err) {
+    if (signal?.aborted) throw abortError()
+    throw err
+  } finally {
+    limit.done()
+  }
+}
+
+async function readJson(url: string, authority: string, limit: ReturnType<typeof withTimeout>, accept: string): Promise<Json> {
   let response: Response
   try {
-    response = await fetch(url, { signal: combined, headers: { Accept: accept } })
-  } catch (err) {
-    if (signal?.aborted) throw err
-    if (timeout.aborted) throw new WeatherServiceError('network', `${authority} did not answer in time.`)
+    response = await fetch(url, { signal: limit.signal, headers: { Accept: accept } })
+  } catch {
+    if (limit.timedOut()) throw new WeatherServiceError('network', `${authority} did not answer in time.`)
     throw new WeatherServiceError('network', `Could not reach ${authority}.`)
+  }
+  if (response.status === 429) {
+    throw new WeatherServiceError('rate-limit', `${authority} is limiting requests right now. Try again shortly.`)
   }
   let body: unknown
   try {
     body = await response.json()
   } catch {
-    throw new WeatherServiceError('invalid-response', `${authority} returned an unreadable response (HTTP ${response.status}).`)
+    throw response.ok
+      ? new WeatherServiceError('invalid-response', `${authority} returned an unreadable response.`)
+      : new WeatherServiceError('provider', `${authority} returned HTTP ${response.status}.`)
   }
   if (response.status === 400 && isObject(body) && /out of bounds/i.test(String(body.detail ?? ''))) {
     throw new OutOfBounds()
   }
   if (!response.ok) throw new WeatherServiceError('provider', `${authority} returned HTTP ${response.status}.`)
-  if (!isObject(body)) throw new WeatherServiceError('invalid-response', `Unexpected response from ${authority}.`)
+  if (!isObject(body)) throw new WeatherServiceError('invalid-response', `${authority} sent a response Tempest could not read.`)
   return body
 }
 
-const features = (body: Json): Json[] => (Array.isArray(body.features) ? body.features.filter(isObject) : [])
+/** A feed whose alert list is missing or malformed. Never read as "no warnings". */
+class MalformedFeed extends Error {}
+
+/** GeoJSON features. An empty list is an answer; a missing one is not. */
+function features(body: Json): Json[] {
+  if (!Array.isArray(body.features)) throw new MalformedFeed('The response has no feature list.')
+  return body.features.filter(isObject)
+}
 const props = (f: Json): Json => (isObject(f.properties) ? f.properties : {})
 
 function terms(pairs: [string, unknown][]): OfficialAlert['terms'] {
@@ -391,7 +413,8 @@ export async function fetchWarnings(place: Place, signal?: AbortSignal): Promise
         return { source, status: 'ok', alerts, retrievedAt: new Date() }
       } catch (err) {
         if (signal?.aborted) throw err
-        const message = err instanceof WeatherServiceError ? err.message : `${source.authority} could not be checked.`
+        const message =
+          err instanceof WeatherServiceError ? err.message : `${source.authority} sent a response Tempest could not read.`
         return { source, status: 'error', message }
       }
     }),
