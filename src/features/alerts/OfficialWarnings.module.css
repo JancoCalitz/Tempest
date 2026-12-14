@@ -1,0 +1,161 @@
+.warnings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.status {
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+
+.note {
+  font-size: var(--text-xs);
+  color: var(--text-3);
+}
+
+.uncovered {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+
+.uncovered strong {
+  font-weight: var(--weight-medium);
+  color: var(--text-1);
+}
+
+.source {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.none {
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Official warnings: a solid rule. Model signals use a dashed one; headings say which is which. */
+.alert {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--text-1);
+}
+
+.event {
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  color: var(--text-1);
+}
+
+.headline {
+  font-size: var(--text-sm);
+  color: var(--text-1);
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+}
+
+.facts dt {
+  font-size: var(--text-xs);
+  color: var(--text-3);
+}
+
+.facts dd {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-1);
+}
+
+.facts .time {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.area {
+  font-size: var(--text-xs);
+  color: var(--text-2);
+}
+
+.details > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--hit-min);
+  font-size: var(--text-sm);
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.details > summary {
+  list-style: none;
+  gap: var(--space-2);
+}
+
+.details > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Disclosure chevron, as on the forecast tables. */
+.details > summary::before {
+  content: '';
+  width: 0.375rem;
+  height: 0.375rem;
+  margin: 0 var(--space-1);
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  rotate: -45deg;
+  transition: rotate var(--dur-fast) var(--ease-out);
+}
+
+.details[open] > summary::before {
+  rotate: 45deg;
+}
+
+.details > summary:hover {
+  color: var(--text-1);
+}
+
+.text {
+  margin-bottom: var(--space-2);
+  max-width: 44rem;
+  font-size: var(--text-sm);
+  line-height: var(--leading-body);
+  white-space: pre-line;
+  color: var(--text-2);
+}
+
+.link {
+  align-self: flex-start;
+  font-size: var(--text-sm);
+}
+
+.problem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-left: 2px solid var(--danger);
+  background: var(--ink-1);
+  font-size: var(--text-sm);
+  color: var(--text-1);
+}

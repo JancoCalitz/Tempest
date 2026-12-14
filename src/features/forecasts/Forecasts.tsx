@@ -34,6 +34,7 @@ import {
   type HourlyMetric,
 } from '../charts/forecastCharts'
 import { CompareView } from '../compare/Compare'
+import { OfficialWarnings } from '../alerts/OfficialWarnings'
 import { SaveToggle } from '../places/SaveToggle'
 import { placeLabel, placeSubtitle } from '../search/place'
 import { SourceNote } from '../weather/SourceNote'
@@ -122,6 +123,15 @@ function ForecastPage({ forecast }: { forecast: Forecast }) {
         </div>
         {selected && <SaveToggle place={selected} />}
       </header>
+
+      {selected && (
+        <section aria-labelledby="warnings-heading" className={styles.block}>
+          <h3 id="warnings-heading" className={styles.blockTitle}>
+            Official warnings
+          </h3>
+          <OfficialWarnings place={selected} timeZone={forecast.timezone} />
+        </section>
+      )}
 
       <NowDetails forecast={forecast} now={now} />
 

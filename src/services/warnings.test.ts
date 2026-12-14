@@ -130,6 +130,7 @@ describe('parsers', () => {
     expect(alerts).toHaveLength(1)
     expect(alerts[0].event).toBe('Special weather statement')
     expect(alerts[0].terms).toContainEqual({ label: 'Colour', value: 'Yellow' })
+    expect(alerts[0].terms).toContainEqual({ label: 'Type', value: 'Statement' })
     expect(alerts[0].untilLabel).toBe('Event ends')
   })
 
