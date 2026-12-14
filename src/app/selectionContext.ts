@@ -1,10 +1,10 @@
 import { createContext, use } from 'react'
-import type { GeoPoint } from '../utils/geo'
+import type { Place } from '../types/weather'
 
 export interface SelectionValue {
-  /** The location the user picked on the globe (later: from search too). */
-  selected: GeoPoint | null
-  select: (point: GeoPoint) => void
+  /** The location the user chose, from search or by clicking the globe. */
+  selected: Place | null
+  select: (place: Place) => void
   clear: () => void
 }
 

@@ -39,11 +39,9 @@ describe('App shell', () => {
     expect(within(nav).getByRole('link', { name: 'Explore' })).not.toHaveAttribute('aria-current')
   })
 
-  it('keeps search visibly disabled until geocoding exists', () => {
+  it('offers an enabled place search', () => {
     render(<App />)
-    const search = screen.getByRole('searchbox', { name: 'Search places' })
-    expect(search).toBeDisabled()
-    expect(search).toHaveAccessibleDescription('Available once live weather is connected')
+    expect(screen.getByRole('combobox', { name: 'Search places' })).toBeEnabled()
   })
 })
 

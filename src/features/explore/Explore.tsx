@@ -4,6 +4,7 @@ import { Section } from '../../components/Section'
 import { EmptyState } from '../../components/States'
 import { formatLatLon } from '../../utils/geo'
 import { GlobeView } from '../globe/GlobeView'
+import { placeLabel, placeSubtitle } from '../search/place'
 import styles from './Explore.module.css'
 
 export function ExploreWorkspace() {
@@ -17,8 +18,18 @@ export function ExplorePanel() {
       <Section>
         {selected ? (
           <div className={styles.selection}>
-            <h3 className={styles.heading}>Selected point</h3>
-            <p className={styles.coords}>{formatLatLon(selected)}</p>
+            {selected.name ? (
+              <div className={styles.place}>
+                <h3 className={styles.placeName}>{selected.name}</h3>
+                {placeSubtitle(selected) && <p className={styles.subtitle}>{placeSubtitle(selected)}</p>}
+                <p className={styles.smallCoords}>{formatLatLon(selected)}</p>
+              </div>
+            ) : (
+              <>
+                <h3 className={styles.heading}>Selected point</h3>
+                <p className={styles.coords}>{formatLatLon(selected)}</p>
+              </>
+            )}
             <p className="muted">
               Current conditions and the forecast for this point will appear here once live weather
               is connected.
@@ -49,5 +60,5 @@ export function ExplorePanel() {
 /** Compact selection readout for the collapsed mobile sheet. */
 export function ExploreSummary() {
   const { selected } = useSelection()
-  return selected ? formatLatLon(selected, 1) : null
+  return selected ? placeLabel(selected, 1) : null
 }
