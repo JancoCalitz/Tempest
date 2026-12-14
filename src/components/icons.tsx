@@ -65,6 +65,12 @@ export const PlayIcon = (p: IconProps) => (
   </Icon>
 )
 
+export const PauseIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M7 4.5v11M13 4.5v11" />
+  </Icon>
+)
+
 export const StepBackIcon = (p: IconProps) => (
   <Icon {...p}>
     <path d="M14 5 8 10l6 5M5.5 5v10" />

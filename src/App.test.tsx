@@ -53,10 +53,11 @@ describe('Timeline', () => {
   it('is shown on time-driven sections with every control disabled', async () => {
     render(<App />)
     const timeline = screen.getByRole('region', { name: 'Timeline' })
-    for (const name of ['Step back', 'Play', 'Step forward']) {
+    for (const name of ['Previous hour', 'Play', 'Next hour']) {
       expect(within(timeline).getByRole('button', { name })).toBeDisabled()
     }
-    expect(timeline).toHaveTextContent('No time series loaded')
+    expect(within(timeline).getByRole('combobox', { name: 'Playback speed' })).toBeDisabled()
+    expect(timeline).toHaveTextContent('No layer on')
 
     await goTo('#/forecasts')
     expect(screen.queryByRole('region', { name: 'Timeline' })).not.toBeInTheDocument()

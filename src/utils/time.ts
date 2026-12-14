@@ -59,3 +59,23 @@ export function formatAge(from: Date, now: Date = new Date()): string {
   const hours = Math.round(minutes / 60)
   return hours === 1 ? '1 hour ago' : `${hours} hours ago`
 }
+
+/** Short zone name for an instant, e.g. "GMT+2", "CET" or "UTC". */
+export function zoneAbbreviation(date: Date, timeZone: string): string {
+  const part = formatter({ timeZoneName: 'short', timeZone })
+    .formatToParts(date)
+    .find((p) => p.type === 'timeZoneName')
+  return part?.value ?? timeZone
+}
+
+/** Lead time from the current hour: "Now", "+5 h", "+1 d 3 h". */
+export function formatLead(valid: Date, now: Date): string {
+  const hourStart = now.getTime() - (now.getTime() % 3_600_000)
+  const hours = Math.round((valid.getTime() - hourStart) / 3_600_000)
+  if (hours === 0) return 'Now'
+  const sign = hours > 0 ? '+' : '−'
+  const h = Math.abs(hours)
+  if (h < 24) return `${sign}${h} h`
+  const rest = h % 24
+  return rest === 0 ? `${sign}${h / 24} d` : `${sign}${Math.floor(h / 24)} d ${rest} h`
+}

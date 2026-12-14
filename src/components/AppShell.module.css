@@ -29,6 +29,8 @@
 }
 
 .shell[data-layout='mobile'] {
+  /* The timeline stacks its track under the controls on narrow screens. */
+  --timeline-h: 5.5rem;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto;
   grid-template-areas:
