@@ -1,0 +1,248 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ForecastProvider } from '../../app/forecast'
+import { SavedPlacesProvider } from '../../app/savedPlaces'
+import { SelectionProvider } from '../../app/selection'
+import { useSelection } from '../../app/selectionContext'
+import type { SawsCopy } from '../../services/warnings'
+import type { MarineForecast, MarineHour } from '../../types/marine'
+import type { Forecast } from '../../types/weather'
+import { SYNTHETIC_START, syntheticForecast } from '../../test/fixtures'
+
+const api = vi.hoisted(() => ({
+  fetchForecast: vi.fn<() => Promise<Forecast>>(),
+  fetchMarine: vi.fn<() => Promise<MarineForecast>>(),
+  fetchSawsCopy: vi.fn<() => Promise<SawsCopy>>(),
+}))
+vi.mock('../../services/openMeteo', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../services/openMeteo')>()),
+  fetchForecast: api.fetchForecast,
+}))
+vi.mock('../../services/marine', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../services/marine')>()),
+  fetchMarine: api.fetchMarine,
+}))
+vi.mock('../../services/warnings', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../services/warnings')>()),
+  fetchSawsCopy: api.fetchSawsCopy,
+}))
+
+const { FishingWorkspace } = await import('./Fishing')
+const { LIMITS_STORAGE_KEY } = await import('./fishingRules')
+
+const H = 3_600_000
+/** Synthetic forecast: UTC, sunrise 06:00, sunset 18:00. Now is 05:30. */
+const NOW = SYNTHETIC_START + 5.5 * H
+
+function hour(i: number, o: Partial<MarineHour> = {}): MarineHour {
+  return {
+    time: new Date(SYNTHETIC_START + i * H),
+    waveHeight: 1,
+    waveDirection: 200,
+    wavePeriod: 9,
+    swellHeight: 0.8,
+    swellDirection: 225,
+    swellPeriod: 10,
+    windWaveHeight: 0.2,
+    seaTemperature: 15,
+    seaLevel: Math.sin((i / 12.4) * 2 * Math.PI) * 0.8,
+    currentSpeed: 0.5,
+    currentDirection: 90,
+    wind: 15,
+    gusts: 25,
+    windDirection: 135,
+    visibility: 20000,
+    weatherCode: 1,
+    ...o,
+  }
+}
+
+/** Calm until 10:00, windy from 10:00 to 13:00, calm again after. */
+function marine(o: Partial<MarineForecast> = {}): MarineForecast {
+  return {
+    seaPoint: { lat: -34.21, lon: 18.46 },
+    windPoint: { lat: -34.2, lon: 18.45 },
+    distanceKm: 3,
+    hours: Array.from({ length: 48 }, (_, i) => hour(i, i >= 10 && i < 13 ? { wind: 40, gusts: 55 } : {})),
+    source: { provider: 'Open-Meteo', url: 'https://open-meteo.com/', retrievedAt: new Date(NOW) },
+    ...o,
+  }
+}
+
+const SIMONS_TOWN = { lat: -34.19, lon: 18.43, name: "Simon's Town", country: 'South Africa', countryCode: 'ZA', origin: 'search' as const }
+const LONDON = { lat: 51.5, lon: -0.12, name: 'London', country: 'United Kingdom', countryCode: 'GB', origin: 'search' as const }
+
+function Pick({ place }: { place: typeof SIMONS_TOWN }) {
+  const { select } = useSelection()
+  return (
+    <button type="button" onClick={() => select(place)}>
+      pick
+    </button>
+  )
+}
+
+async function setup(place = SIMONS_TOWN) {
+  render(
+    <SavedPlacesProvider>
+      <SelectionProvider>
+        <ForecastProvider>
+          <Pick place={place} />
+          <FishingWorkspace />
+        </ForecastProvider>
+      </SelectionProvider>
+    </SavedPlacesProvider>,
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'pick' }))
+}
+
+const copy = (alerts: SawsCopy['alerts'] = []): SawsCopy => ({ retrievedAt: new Date(NOW), alerts })
+/** A marine area around False Bay, like SAWS's "M_" zones. */
+const FALSE_BAY: number[][] = [
+  [18.3, -34.0],
+  [18.9, -34.0],
+  [18.9, -34.5],
+  [18.3, -34.5],
+  [18.3, -34.0],
+]
+
+beforeEach(() => {
+  localStorage.clear()
+  api.fetchForecast.mockReset().mockResolvedValue(syntheticForecast())
+  api.fetchMarine.mockReset().mockResolvedValue(marine())
+  api.fetchSawsCopy.mockReset().mockResolvedValue(copy())
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(NOW))
+})
+afterEach(() => vi.useRealTimers())
+
+describe('Fishing page', () => {
+  it('asks for a launch site first', () => {
+    render(
+      <SavedPlacesProvider>
+        <SelectionProvider>
+          <ForecastProvider>
+            <FishingWorkspace />
+          </ForecastProvider>
+        </SelectionProvider>
+      </SavedPlacesProvider>,
+    )
+    expect(screen.getByRole('heading', { name: 'Choose a launch site' })).toBeInTheDocument()
+  })
+
+  it('lists the stretches within the limits, in daylight, around a windy spell', async () => {
+    await setup()
+    const hours = await screen.findByRole('region', { name: /Next \d+ hours/ })
+    const summary = within(hours).getByText(/Within your limits:/)
+    // 06:00–10:00 today, 13:00–18:00 today, 06:00–18:00 tomorrow.
+    expect(summary).toHaveTextContent('Today 06:00–10:00 (4 h)')
+    expect(summary).toHaveTextContent('Today 13:00–18:00 (5 h)')
+    expect(summary).toHaveTextContent('Tomorrow 06:00–18:00 (12 h)')
+    expect(within(hours).getByRole('button', { name: 'Today 11:00: Outside your limits' })).toBeInTheDocument()
+    expect(within(hours).getByRole('button', { name: 'Today 05:00: Outside your limits' })).toBeInTheDocument()
+  })
+
+  it('explains an hour in words when it is picked', async () => {
+    await setup()
+    const hours = await screen.findByRole('region', { name: /Next \d+ hours/ })
+    await userEvent.click(within(hours).getByRole('button', { name: 'Today 11:00: Outside your limits' }))
+    expect(within(hours).getByText('Wind 40 km/h, above your 25 km/h')).toBeInTheDocument()
+    expect(within(hours).getByText('Gusts 55 km/h, above your 35 km/h')).toBeInTheDocument()
+  })
+
+  it('rechecks and saves when the user changes a limit', async () => {
+    await setup()
+    const limits = await screen.findByRole('region', { name: 'Your limits' })
+    const wind = within(limits).getByLabelText('Highest mean wind')
+    const gust = within(limits).getByLabelText('Highest gust')
+    await userEvent.clear(wind)
+    await userEvent.type(wind, '45')
+    await userEvent.clear(gust)
+    await userEvent.type(gust, '60')
+    const hours = screen.getByRole('region', { name: /Next \d+ hours/ })
+    expect(within(hours).getByText(/Within your limits:/)).toHaveTextContent('Today 06:00–18:00 (12 h)')
+    expect(JSON.parse(localStorage.getItem(LIMITS_STORAGE_KEY)!)).toMatchObject({ wind: 45, gusts: 60 })
+  })
+
+  it('flags an out-of-range limit without using it', async () => {
+    await setup()
+    const limits = await screen.findByRole('region', { name: 'Your limits' })
+    const waves = within(limits).getByLabelText('Highest wave height')
+    await userEvent.clear(waves)
+    await userEvent.type(waves, '50')
+    expect(waves).toHaveAttribute('aria-invalid', 'true')
+    expect(within(limits).getByText(/Enter a value from 0.3 to 8 m/)).toBeInTheDocument()
+    // "5" on the way to "50" was valid and is the value kept.
+    expect(JSON.parse(localStorage.getItem(LIMITS_STORAGE_KEY)!).waveHeight).toBe(5)
+  })
+
+  it('lets a SAWS marine warning override the limits while it is in force', async () => {
+    api.fetchSawsCopy.mockResolvedValue(
+      copy([
+        {
+          id: 'w1',
+          event: 'Damaging Waves',
+          headline: null,
+          level: 'Warning Level 4',
+          severity: null,
+          urgency: null,
+          certainty: null,
+          msgType: 'Alert',
+          sent: new Date(NOW - H),
+          onset: new Date(SYNTHETIC_START + 30 * H),
+          expires: new Date(SYNTHETIC_START + 40 * H),
+          description: 'Disruption of small harbours.',
+          instruction: null,
+          areas: ['M_False Bay'],
+          polygons: [FALSE_BAY],
+        },
+      ]),
+    )
+    await setup()
+    const warnings = await screen.findByRole('region', { name: 'Official warnings' })
+    expect(await within(warnings).findByText('Damaging Waves')).toBeInTheDocument()
+    expect(within(warnings).getByText('Overrides your limits')).toBeInTheDocument()
+    const hours = screen.getByRole('region', { name: /Next \d+ hours/ })
+    expect(within(hours).getByRole('button', { name: 'Tomorrow 07:00: SAWS marine warning' })).toBeInTheDocument()
+    expect(within(hours).getByText(/Within your limits:/)).toHaveTextContent('Tomorrow 16:00–18:00 (2 h)')
+  })
+
+  it('says when no official marine feed covers the place', async () => {
+    api.fetchMarine.mockResolvedValue(marine({ seaPoint: { lat: 51.4, lon: 1.5 }, distanceKm: 113 }))
+    await setup(LONDON)
+    const warnings = await screen.findByRole('region', { name: 'Official warnings' })
+    expect(within(warnings).getByText(/no official marine warning feed for this area/)).toBeInTheDocument()
+    expect(api.fetchSawsCopy).not.toHaveBeenCalled()
+    // A distant sea point is called out.
+    expect(screen.getByText(/conditions at your launch may differ a lot/)).toBeInTheDocument()
+  })
+
+  it('says there is no sea forecast inland, rather than showing calm', async () => {
+    api.fetchMarine.mockResolvedValue(marine({ seaPoint: null, distanceKm: null }))
+    await setup()
+    expect(await screen.findByRole('heading', { name: 'No sea forecast here' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: /Next \d+ hours/ })).not.toBeInTheDocument()
+  })
+
+  it('treats hours with missing values as unknown, never within', async () => {
+    api.fetchMarine.mockResolvedValue(marine({ hours: Array.from({ length: 48 }, (_, i) => hour(i, { waveHeight: null })) }))
+    await setup()
+    const hours = await screen.findByRole('region', { name: /Next \d+ hours/ })
+    expect(within(hours).getByText(/No stretch of two or more hours/)).toBeInTheDocument()
+    expect(within(hours).getByRole('button', { name: 'Today 08:00: Cannot check: data missing' })).toBeInTheDocument()
+  })
+
+  it('shows approximate tides with the official tables linked', async () => {
+    await setup()
+    const tides = await screen.findByRole('region', { name: /Tides/ })
+    expect(within(tides).getAllByText('High').length).toBeGreaterThan(0)
+    expect(within(tides).getByRole('link', { name: 'SA Navy Hydrographic Office' })).toBeInTheDocument()
+  })
+
+  it('offers a retry when the sea forecast fails', async () => {
+    api.fetchMarine.mockRejectedValueOnce(new Error('down'))
+    await setup()
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('region', { name: /Next \d+ hours/ })).toBeInTheDocument()
+  })
+})

@@ -1,4 +1,4 @@
-export const ROUTES = ['explore', 'radar', 'forecasts', 'lab', 'insights'] as const
+export const ROUTES = ['explore', 'radar', 'forecasts', 'fishing', 'lab', 'insights'] as const
 
 export type Route = (typeof ROUTES)[number]
 
@@ -8,6 +8,7 @@ export const ROUTE_LABELS: Record<Route, string> = {
   explore: 'Explore',
   radar: 'Radar',
   forecasts: 'Forecasts',
+  fishing: 'Fishing',
   lab: 'Lab',
   insights: 'Insights',
 }

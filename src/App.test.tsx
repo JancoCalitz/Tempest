@@ -17,7 +17,7 @@ describe('App shell', () => {
     window.location.hash = ''
   })
 
-  it('shows the brand, UTC clock and all five sections', () => {
+  it('shows the brand, UTC clock and all six sections', () => {
     render(<App />)
     expect(screen.getByRole('link', { name: 'Tempest' })).toBeInTheDocument()
     expect(screen.getByText('UTC')).toBeInTheDocument()
@@ -26,7 +26,7 @@ describe('App shell', () => {
     const labels = within(nav)
       .getAllByRole('link')
       .map((a) => a.textContent)
-    expect(labels).toEqual(['Explore', 'Radar', 'Forecasts', 'Lab', 'Insights'])
+    expect(labels).toEqual(['Explore', 'Radar', 'Forecasts', 'Fishing', 'Lab', 'Insights'])
   })
 
   it('marks the current section and follows navigation', async () => {
