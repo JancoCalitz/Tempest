@@ -60,6 +60,8 @@ export interface HourlyPoint {
   uvIndex: number | null
   /** Metres. */
   visibility: number | null
+  /** Convective available potential energy, J/kg: instability, not a storm forecast. */
+  cape: number | null
 }
 
 export interface DailyPoint {

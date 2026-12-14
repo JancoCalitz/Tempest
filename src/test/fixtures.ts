@@ -71,6 +71,7 @@ export function syntheticForecast(overrides: Partial<Forecast> = {}): Forecast {
     cloudCover: 40,
     uvIndex: 2,
     visibility: 24_000,
+    cape: 0,
   }))
   const daily: DailyPoint[] = Array.from({ length: 16 }, (_, i) => ({
     date: new Date(SYNTHETIC_START + i * 24 * H),

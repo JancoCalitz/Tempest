@@ -52,6 +52,7 @@ const HOURLY_VARS = [
   'cloud_cover',
   'uv_index',
   'visibility',
+  'cape',
 ] as const
 
 const DAILY_VARS = [
@@ -320,6 +321,7 @@ export function parseForecast(body: unknown, retrievedAt: Date): Forecast {
         cloudCover: num(hCols.cloud_cover[i]),
         uvIndex: num(hCols.uv_index[i]),
         visibility: num(hCols.visibility[i]),
+        cape: num(hCols.cape[i]),
       },
     ]
   })

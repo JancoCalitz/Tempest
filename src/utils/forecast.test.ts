@@ -17,6 +17,7 @@ const hour = (iso: string): HourlyPoint => ({
   cloudCover: null,
   uvIndex: null,
   visibility: null,
+  cape: null,
 })
 
 describe('upcomingHours', () => {
