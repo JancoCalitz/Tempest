@@ -1,4 +1,6 @@
 .table {
+  /* Contains the hidden header text. */
+  position: relative;
   width: 100%;
   border-collapse: collapse;
   font-size: var(--text-sm);
@@ -48,4 +50,10 @@
 .high {
   width: 2.75rem;
   color: var(--text-1);
+}
+
+.table .srHead th {
+  height: 0;
+  padding: 0;
+  line-height: 0;
 }
