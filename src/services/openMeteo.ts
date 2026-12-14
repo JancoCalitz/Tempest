@@ -44,6 +44,13 @@ const HOURLY_VARS = [
   'weather_code',
   'wind_speed_10m',
   'wind_direction_10m',
+  'wind_gusts_10m',
+  'apparent_temperature',
+  'relative_humidity_2m',
+  'dew_point_2m',
+  'cloud_cover',
+  'uv_index',
+  'visibility',
 ] as const
 
 const DAILY_VARS = [
@@ -57,6 +64,9 @@ const DAILY_VARS = [
   'sunrise',
   'sunset',
   'uv_index_max',
+  'wind_direction_10m_dominant',
+  'precipitation_hours',
+  'daylight_duration',
 ] as const
 
 /** Days of forecast requested — the provider's maximum for this endpoint. */
@@ -300,6 +310,13 @@ export function parseForecast(body: unknown, retrievedAt: Date): Forecast {
         weatherCode: num(hCols.weather_code[i]),
         windSpeed: num(hCols.wind_speed_10m[i]),
         windDirection: num(hCols.wind_direction_10m[i]),
+        windGusts: num(hCols.wind_gusts_10m[i]),
+        apparentTemperature: num(hCols.apparent_temperature[i]),
+        humidity: num(hCols.relative_humidity_2m[i]),
+        dewPoint: num(hCols.dew_point_2m[i]),
+        cloudCover: num(hCols.cloud_cover[i]),
+        uvIndex: num(hCols.uv_index[i]),
+        visibility: num(hCols.visibility[i]),
       },
     ]
   })
@@ -324,6 +341,9 @@ export function parseForecast(body: unknown, retrievedAt: Date): Forecast {
         sunrise: unixDate(dCols.sunrise[i]),
         sunset: unixDate(dCols.sunset[i]),
         uvIndexMax: num(dCols.uv_index_max[i]),
+        windDirectionDominant: num(dCols.wind_direction_10m_dominant[i]),
+        precipitationHours: num(dCols.precipitation_hours[i]),
+        daylightDuration: num(dCols.daylight_duration[i]),
       },
     ]
   })

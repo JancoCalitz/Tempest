@@ -52,6 +52,14 @@ export interface HourlyPoint {
   weatherCode: number | null
   windSpeed: number | null
   windDirection: number | null
+  windGusts: number | null
+  apparentTemperature: number | null
+  humidity: number | null
+  dewPoint: number | null
+  cloudCover: number | null
+  uvIndex: number | null
+  /** Metres. */
+  visibility: number | null
 }
 
 export interface DailyPoint {
@@ -67,6 +75,12 @@ export interface DailyPoint {
   sunrise: Date | null
   sunset: Date | null
   uvIndexMax: number | null
+  /** Degrees the wind mostly blows from over the day. */
+  windDirectionDominant: number | null
+  /** Hours with measurable precipitation. */
+  precipitationHours: number | null
+  /** Seconds between sunrise and sunset. */
+  daylightDuration: number | null
 }
 
 export interface Forecast {

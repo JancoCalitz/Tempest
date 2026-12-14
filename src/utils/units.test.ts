@@ -2,14 +2,18 @@ import { describe, expect, it } from 'vitest'
 import { describeWeather } from './weatherCodes'
 import { dayKey, formatAge, formatClock, formatHour, relativeDay } from './time'
 import {
+  IMPERIAL,
+  METRIC,
   NO_DATA,
   compassPoint,
   convertPrecipitation,
   convertTemperature,
   convertWind,
+  formatDuration,
   formatPercent,
   formatPrecipitation,
   formatTemperature,
+  formatVisibility,
   formatWind,
 } from './units'
 
@@ -67,6 +71,24 @@ describe('formatting', () => {
     expect(compassPoint(359)).toBe('N')
     expect(compassPoint(-90)).toBe('W')
     expect(compassPoint(191)).toBe('S')
+  })
+})
+
+describe('visibility and duration', () => {
+  it('formats visibility in the chosen system, capping long ranges', () => {
+    expect(formatVisibility(37_040, METRIC)).toBe('Over 10 km')
+    expect(formatVisibility(4_200, METRIC)).toBe('4 km')
+    expect(formatVisibility(600, METRIC)).toBe('0.6 km')
+    expect(formatVisibility(4_200, IMPERIAL)).toBe('3 mi')
+    expect(formatVisibility(37_040, IMPERIAL)).toBe('Over 6 mi')
+    expect(formatVisibility(null, METRIC)).toBe('—')
+  })
+
+  it('formats durations', () => {
+    expect(formatDuration(51_815)).toBe('14 h 24 min')
+    expect(formatDuration(7_200)).toBe('2 h')
+    expect(formatDuration(1_500)).toBe('25 min')
+    expect(formatDuration(null)).toBe('—')
   })
 })
 

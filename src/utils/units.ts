@@ -92,3 +92,28 @@ export function compassPoint(degrees: number | null): string {
   const index = Math.round((((degrees % 360) + 360) % 360) / 22.5) % 16
   return COMPASS[index]
 }
+
+/**
+ * Visibility in km, or miles when the user has chosen imperial precipitation
+ * (there is no separate distance preference). Above 10 km/6 mi the exact
+ * figure adds little, so it is shown as "over".
+ */
+export function formatVisibility(metres: number | null, units: UnitPreferences): string {
+  if (metres === null) return NO_DATA
+  if (units.precipitation === 'in') {
+    const miles = metres / 1609.344
+    return miles >= 6 ? 'Over 6 mi' : `${round(miles, miles < 1 ? 1 : 0)} mi`
+  }
+  const km = metres / 1000
+  return km >= 10 ? 'Over 10 km' : `${round(km, km < 1 ? 1 : 0)} km`
+}
+
+/** "13 h 47 min" from seconds. */
+export function formatDuration(seconds: number | null): string {
+  if (seconds === null || seconds < 0) return NO_DATA
+  const minutes = Math.round(seconds / 60)
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  if (h === 0) return `${m} min`
+  return m === 0 ? `${h} h` : `${h} h ${m} min`
+}

@@ -10,6 +10,13 @@ const hour = (iso: string): HourlyPoint => ({
   weatherCode: null,
   windSpeed: null,
   windDirection: null,
+  windGusts: null,
+  apparentTemperature: null,
+  humidity: null,
+  dewPoint: null,
+  cloudCover: null,
+  uvIndex: null,
+  visibility: null,
 })
 
 describe('upcomingHours', () => {
