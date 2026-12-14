@@ -8,68 +8,67 @@ import { formatLatLon } from '../../utils/geo'
 import { formatDay, formatHour, zoneAbbreviation } from '../../utils/time'
 import { NO_DATA, formatPercent, formatPrecipitation, formatTemperature } from '../../utils/units'
 import { GRID_SIZE, GRID_SPACING } from '../../services/openMeteo'
-import { GRID_LAYERS, LAYERS } from '../layers/layerCatalog'
-import { DATA_KIND_LABEL, type GridLayer, type PlannedLayer } from '../layers/layerTypes'
+import { LAYERS } from '../layers/layerCatalog'
+import { DATA_KIND_LABEL, type GridLayer, type ImageLayer } from '../layers/layerTypes'
 import { OPACITY_MIN, useLayers } from '../layers/layersContext'
 import { Legend } from '../layers/Legend'
 import { sampleAt } from '../layers/overlay'
 import { placeLabel } from '../search/place'
 import { useLocationTimeZone } from '../timeline/useLocationTimeZone'
 import { SourceNote } from '../weather/SourceNote'
+import { ImageLayerDetails } from './ImageLayerDetails'
 import styles from './Radar.module.css'
 
-const PLANNED = LAYERS.filter((l): l is PlannedLayer => l.status === 'planned')
+const CHOOSABLE = LAYERS.filter((l): l is GridLayer | ImageLayer => l.status !== 'planned')
 
 export function RadarPanel() {
-  const { active } = useLayers()
+  const { active, image } = useLayers()
   return (
     <>
       <LayerChoice />
+      {image && <ImageLayerDetails layer={image} />}
       {active && <ActiveLayer layer={active} />}
-      <Section heading={DATA_KIND_LABEL.observation}>
-        <ul className={styles.layers}>
-          {PLANNED.map((layer) => (
-            <PlannedRow key={layer.id} layer={layer} />
-          ))}
-        </ul>
-        <p className={styles.small}>
-          Observed radar and satellite imagery need a provider with suitable coverage and terms. Model
-          forecasts above are never shown as radar.
-        </p>
-      </Section>
     </>
   )
 }
 
 /** Mobile sheet peek: what is on the globe right now. */
 export function RadarSummary() {
-  const { active } = useLayers()
-  return active ? `${active.name} · ${DATA_KIND_LABEL[active.kind]}` : 'No layer on'
+  const { active, image } = useLayers()
+  const layer = image ?? active
+  return layer ? `${layer.name} · ${DATA_KIND_LABEL[layer.kind]}` : 'No layer on'
 }
 
 function LayerChoice() {
-  const { active, setActive, opacity, setOpacity } = useLayers()
+  const { selectedId, setActive, opacity, setOpacity } = useLayers()
   const name = useId()
   const opacityId = useId()
-  const options: { id: string | null; label: string }[] = [
+  const options: { id: string | null; label: string; kind?: string }[] = [
     { id: null, label: 'Off' },
-    ...GRID_LAYERS.map((l) => ({ id: l.id, label: l.name })),
+    ...CHOOSABLE.map((l) => ({ id: l.id, label: l.name, kind: l.kind === 'observation' ? 'Observed' : 'Forecast' })),
   ]
   const percent = Math.round(opacity * 100)
   return (
-    <Section heading={DATA_KIND_LABEL['model-forecast']}>
+    <Section heading="Layer on the globe">
       <fieldset className={styles.choices}>
-        <legend className="visually-hidden">Forecast layer shown on the globe</legend>
+        <legend className="visually-hidden">Layer shown on the globe</legend>
         {options.map((o) => (
           <label key={o.id ?? 'off'} className={styles.choice}>
             <input
               type="radio"
               name={name}
               className={styles.radio}
-              checked={(active?.id ?? null) === o.id}
+              checked={selectedId === o.id}
               onChange={() => setActive(o.id)}
+              aria-describedby={o.kind ? `${name}-${o.id}` : undefined}
             />
-            {o.label}
+            <span className={styles.choiceName}>{o.label}</span>
+            {o.kind && (
+              // Hidden from the name, still read as the radio's description.
+              <span id={`${name}-${o.id}`} className={styles.choiceKind} aria-hidden="true">
+                {o.kind}
+              </span>
+            )}
           </label>
         ))}
       </fieldset>
@@ -83,12 +82,12 @@ function LayerChoice() {
           max={100}
           step={10}
           value={percent}
-          disabled={!active}
+          disabled={!selectedId}
           onChange={(e) => setOpacity(Number(e.target.value) / 100)}
           aria-valuetext={`${percent}%`}
         />
         <output htmlFor={opacityId} className={styles.value}>
-          {active ? `${percent}%` : NO_DATA}
+          {selectedId ? `${percent}%` : NO_DATA}
         </output>
       </div>
     </Section>
@@ -192,27 +191,5 @@ function LayerDetails({ layer, field }: { layer: GridLayer; field: GridField }) 
         <SourceNote source={field.source} />
       </Section>
     </>
-  )
-}
-
-function PlannedRow({ layer }: { layer: PlannedLayer }) {
-  const id = useId()
-  return (
-    <li className={styles.layer}>
-      <label htmlFor={id} className={styles.layerName}>
-        {layer.name}
-      </label>
-      <span className={styles.status} id={`${id}-status`}>
-        {layer.reason}
-      </span>
-      <input
-        id={id}
-        type="checkbox"
-        role="switch"
-        className={styles.switch}
-        disabled
-        aria-describedby={`${id}-status`}
-      />
-    </li>
   )
 }

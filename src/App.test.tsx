@@ -94,24 +94,16 @@ describe('Sections', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('3D globe unavailable')
   })
 
-  it('Radar separates model forecast layers from unconnected observed ones', async () => {
+  it('Radar offers one list of layers, each labelled observed or forecast', async () => {
     render(<App />)
     await goTo('#/radar')
     const panel = screen.getByRole('complementary', { name: 'Layers' })
-    expect(within(panel).getByRole('heading', { name: 'Observed' })).toBeInTheDocument()
-    expect(within(panel).getByRole('heading', { name: 'Model forecast' })).toBeInTheDocument()
+    expect(within(panel).getByRole('radio', { name: 'Rain now' })).toHaveAccessibleDescription('Observed')
+    expect(within(panel).getByRole('radio', { name: 'Satellite cloud' })).toHaveAccessibleDescription('Observed')
+    expect(within(panel).getByRole('radio', { name: 'Temperature at 2 m' })).toHaveAccessibleDescription('Forecast')
 
-    // Observed layers have no provider, so they cannot be switched on.
-    const switches = within(panel).getAllByRole('switch')
-    expect(switches.length).toBeGreaterThan(0)
-    switches.forEach((s) => expect(s).toBeDisabled())
-    expect(within(panel).getByRole('switch', { name: 'Precipitation radar' })).toHaveAccessibleDescription(
-      'No radar provider connected',
-    )
-
-    // Forecast layers start off; opacity is unavailable until one is on.
+    // Layers start off; opacity is unavailable until one is on.
     expect(within(panel).getByRole('radio', { name: 'Off' })).toBeChecked()
-    expect(within(panel).getByRole('radio', { name: 'Temperature at 2 m' })).toBeEnabled()
     expect(within(panel).getByRole('slider', { name: 'Opacity' })).toBeDisabled()
   })
 

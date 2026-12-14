@@ -44,3 +44,16 @@
 .aside {
   color: var(--text-3);
 }
+
+/* A group's colours side by side, as one strip. */
+.swatches {
+  display: flex;
+  flex: none;
+  width: 3rem;
+}
+
+.swatches .swatch {
+  flex: 1;
+  width: auto;
+  border-radius: 0;
+}

@@ -7,6 +7,7 @@ import {
   CesiumWidget,
   EllipsoidSurfaceAppearance,
   Color,
+  Credit,
   ColorGeometryInstanceAttribute,
   GeometryInstance,
   ImageryLayer,
@@ -23,6 +24,7 @@ import {
   ScreenSpaceEventHandler,
   ScreenSpaceEventType,
   TileMapServiceImageryProvider,
+  UrlTemplateImageryProvider,
   buildModuleUrl,
   type PointPrimitive,
 } from 'cesium'
@@ -31,6 +33,7 @@ import { Button } from '../../components/Button'
 import { MinusIcon, PlusIcon, ResetViewIcon } from '../../components/icons'
 import type { GeoPoint } from '../../utils/geo'
 import type { GlobeOverlay } from '../layers/overlay'
+import type { ImageTiles } from './imageTiles'
 import { QUALITY_SETTINGS, type GlobeQuality } from './globeQuality'
 import {
   MAX_HEIGHT,
@@ -50,6 +53,8 @@ export interface CesiumGlobeProps {
   onSelect: (point: GeoPoint) => void
   /** Active forecast layer at the selected valid time, if any. */
   overlay?: GlobeOverlay | null
+  /** Image-tile layer (rain now, satellite) at the chosen frame, if any. */
+  tiles?: ImageTiles | null
   /** Saved places, drawn as small neutral markers. */
   saved?: GeoPoint[]
   /** Rendering detail; reduced suits weaker or battery-limited devices. */
@@ -148,13 +153,24 @@ function naturalEarth() {
  */
 const NO_SAVED: GeoPoint[] = []
 
-export default function CesiumGlobe({ onImageryStatus, selected, onSelect, overlay = null, saved = NO_SAVED, quality = 'standard' }: CesiumGlobeProps) {
+export default function CesiumGlobe({
+  onImageryStatus,
+  selected,
+  onSelect,
+  overlay = null,
+  tiles = null,
+  saved = NO_SAVED,
+  quality = 'standard',
+}: CesiumGlobeProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const creditsRef = useRef<HTMLDivElement>(null)
   const widgetRef = useRef<CesiumWidget | null>(null)
   const markerRef = useRef<PointPrimitive | null>(null)
   const overlayRef = useRef<Primitive[]>([])
   const savedRef = useRef<PointPrimitiveCollection | null>(null)
+  /** Image-tile layers, oldest first; the last is the current frame. */
+  const tileLayersRef = useRef<ImageryLayer[]>([])
+  const tileUrlRef = useRef<string | null>(null)
   // Latest callbacks without re-creating the widget when they change.
   const statusRef = useRef(onImageryStatus)
   const selectRef = useRef(onSelect)
@@ -251,6 +267,8 @@ export default function CesiumGlobe({ onImageryStatus, selected, onSelect, overl
       widgetRef.current = null
       markerRef.current = null
       overlayRef.current = []
+      tileLayersRef.current = []
+      tileUrlRef.current = null
       savedRef.current = null
       if (!widget.isDestroyed()) widget.destroy()
     }
@@ -301,6 +319,48 @@ export default function CesiumGlobe({ onImageryStatus, selected, onSelect, overl
     })
     return () => cancelAnimationFrame(frame)
   }, [overlay])
+
+  // Image tiles: add the new frame on top and drop the older ones once its
+  // tiles have arrived, so stepping frames never flashes an empty globe.
+  useEffect(() => {
+    const widget = widgetRef.current
+    if (!widget) return
+    const { imageryLayers, scene } = widget
+    const layers = tileLayersRef.current
+    const current = layers.at(-1)
+    const remove = (keep: ImageryLayer[]) => {
+      for (const l of tileLayersRef.current) if (!keep.includes(l)) imageryLayers.remove(l, true)
+      tileLayersRef.current = keep
+    }
+    if (!tiles) {
+      tileUrlRef.current = null
+      remove([])
+      scene.requestRender()
+      return
+    }
+    const url = tiles.url
+    if (current && tileUrlRef.current === url) {
+      current.alpha = tiles.opacity
+      scene.requestRender()
+      return
+    }
+    const layer = new ImageryLayer(
+      new UrlTemplateImageryProvider({ url, maximumLevel: tiles.maximumLevel, credit: new Credit(tiles.credit) }),
+      { alpha: tiles.opacity },
+    )
+    imageryLayers.add(layer)
+    tileUrlRef.current = url
+    // While playing fast, keep only the frame on screen and the new one.
+    remove([...(current ? [current] : []), layer])
+    const settle = scene.globe.tileLoadProgressEvent.addEventListener((queued: number) => {
+      if (queued === 0 && tileLayersRef.current.at(-1) === layer) {
+        remove([layer])
+        scene.requestRender()
+      }
+    })
+    scene.requestRender()
+    return settle
+  }, [tiles])
 
   useEffect(() => {
     const widget = widgetRef.current

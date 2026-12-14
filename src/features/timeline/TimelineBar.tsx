@@ -4,45 +4,49 @@ import { useUnits } from '../../app/unitsContext'
 import { useSelection } from '../../app/selectionContext'
 import { Button } from '../../components/Button'
 import { PauseIcon, PlayIcon, StepBackIcon, StepForwardIcon } from '../../components/icons'
-import type { GridField } from '../../types/weather'
-import { dayKey, formatDay, formatHour, formatLead, zoneAbbreviation } from '../../utils/time'
+import { dayKey, formatFrameOffset, formatClock, formatDay, formatHour, formatLead, zoneAbbreviation } from '../../utils/time'
 import { DATA_KIND_LABEL } from '../layers/layerTypes'
 import { PLAYBACK_SPEEDS, useLayers, type PlaybackSpeed } from '../layers/layersContext'
 import { useLocationTimeZone } from './useLocationTimeZone'
 import styles from './TimelineBar.module.css'
 
 /**
- * Valid-time control for the active forecast layer. With nothing loaded every
+ * Time control for the chosen layer: forecast hours, or image frames. With nothing loaded every
  * control is disabled and the readout says why, rather than drawing a
  * made-up time axis.
  */
 export function TimelineBar() {
-  const { active, grid, timeIndex, setTimeIndex, playing, setPlaying, speed, setSpeed } = useLayers()
+  const { active, image, grid, imagery, steps, timeIndex, setTimeIndex, playing, setPlaying, speed, setSpeed } = useLayers()
   const { selected } = useSelection()
   const { units } = useUnits()
   const tz = useLocationTimeZone()
   const now = useNow()
   const speedId = useId()
 
-  const field = grid.status === 'ready' ? grid.field : null
-  const count = field?.times.length ?? 0
-  const valid = field ? field.times[timeIndex] : null
-  const label = valid
-    ? `${formatDay(valid, tz)} ${formatHour(valid, tz, units.clock)} ${zoneAbbreviation(valid, tz)}`
-    : null
+  const count = steps.length
+  const step = count > 0 ? steps[timeIndex] : null
+  const valid = step?.time ?? null
+  // Image frames are 10 minutes apart, so they need the minutes; forecast hours don't.
+  const clock = (d: Date) => (image ? formatClock(d, tz, units.clock) : formatHour(d, tz, units.clock))
+  const label = valid ? `${formatDay(valid, tz)} ${clock(valid)} ${zoneAbbreviation(valid, tz)}` : null
+  const unit = image ? 'frame' : 'hour'
 
   let note: string
-  if (!active) note = 'No layer on. Choose one under Layers.'
-  else if (!selected) note = 'Select a place to load the layer'
+  if (!active && !image) note = 'No layer on. Choose one under Layers.'
+  else if (image) {
+    if (imagery.status === 'error') note = 'Layer data unavailable'
+    else if (imagery.status !== 'ready') note = 'Loading frames…'
+    else note = `${DATA_KIND_LABEL[step?.kind ?? 'observation']} · ${valid ? formatFrameOffset(valid, now) : ''}`
+  } else if (!selected) note = 'Select a place to load the layer'
   else if (grid.status === 'loading') note = 'Loading forecast grid…'
   else if (grid.status === 'error') note = 'Layer data unavailable'
-  else note = `${DATA_KIND_LABEL[active.kind]} · ${valid ? formatLead(valid, now) : ''}`
+  else note = `${DATA_KIND_LABEL[step?.kind ?? 'model-forecast']} · ${valid ? formatLead(valid, now) : ''}`
 
   const onRange = (e: ChangeEvent<HTMLInputElement>) => {
     setPlaying(false)
     setTimeIndex(Number(e.target.value))
   }
-  const step = (delta: number) => {
+  const move = (delta: number) => {
     setPlaying(false)
     setTimeIndex(timeIndex + delta)
   }
@@ -50,7 +54,7 @@ export function TimelineBar() {
   return (
     <section className={styles.bar} aria-label="Timeline">
       <div className={styles.controls}>
-        <Button variant="quiet" size="sm" icon disabled={!field || timeIndex === 0} aria-label="Previous hour" onClick={() => step(-1)}>
+        <Button variant="quiet" size="sm" icon disabled={count === 0 || timeIndex === 0} aria-label={`Previous ${unit}`} onClick={() => move(-1)}>
           <StepBackIcon />
         </Button>
         <Button
@@ -67,16 +71,16 @@ export function TimelineBar() {
           variant="quiet"
           size="sm"
           icon
-          disabled={!field || timeIndex >= count - 1}
-          aria-label="Next hour"
-          onClick={() => step(1)}
+          disabled={count === 0 || timeIndex >= count - 1}
+          aria-label={`Next ${unit}`}
+          onClick={() => move(1)}
         >
           <StepForwardIcon />
         </Button>
       </div>
 
       <div className={styles.track}>
-        {field ? (
+        {count > 0 ? (
           <>
             <input
               type="range"
@@ -86,10 +90,10 @@ export function TimelineBar() {
               step={1}
               value={timeIndex}
               onChange={onRange}
-              aria-label="Valid time"
+              aria-label={image ? 'Frame time' : 'Valid time'}
               aria-valuetext={label ?? undefined}
             />
-            <DayTicks field={field} timeZone={tz} />
+            <DayTicks times={steps.map((s) => s.time)} timeZone={tz} />
           </>
         ) : (
           <span className={styles.rule} aria-hidden="true" />
@@ -109,7 +113,7 @@ export function TimelineBar() {
         >
           {PLAYBACK_SPEEDS.map((s) => (
             <option key={s} value={s}>
-              {s} h/s
+              {image ? `${s} fr/s` : `${s} h/s`}
             </option>
           ))}
         </select>
@@ -126,11 +130,11 @@ export function TimelineBar() {
 }
 
 /** Marks where each local day starts along the track, so the axis has landmarks. */
-function DayTicks({ field, timeZone }: { field: GridField; timeZone: string }) {
-  const last = field.times.length - 1
+function DayTicks({ times, timeZone }: { times: Date[]; timeZone: string }) {
+  const last = times.length - 1
   if (last < 1) return null
-  const ticks = field.times.flatMap((t, i) => {
-    if (i === 0 || dayKey(t, timeZone) === dayKey(field.times[i - 1], timeZone)) return []
+  const ticks = times.flatMap((t, i) => {
+    if (i === 0 || dayKey(t, timeZone) === dayKey(times[i - 1], timeZone)) return []
     return [{ i, label: formatDay(t, timeZone).split(' ')[0] }]
   })
   return (

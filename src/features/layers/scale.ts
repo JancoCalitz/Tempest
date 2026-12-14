@@ -18,6 +18,10 @@ export function formatEdge(quantity: Quantity, value: number, units: UnitPrefere
       // Inches get one significant figure so 0.1 mm reads 0.004, not 0.00.
       return units.precipitation === 'in' ? String(Number(v.toPrecision(1))) : String(v)
     }
+    case 'precipitationRate': {
+      const v = convertPrecipitation(value, units.precipitation)
+      return units.precipitation === 'in' ? String(Number(v.toPrecision(1))) : String(v)
+    }
     case 'percent':
       return String(value)
   }
@@ -29,6 +33,8 @@ export function quantityUnit(quantity: Quantity, units: UnitPreferences): string
       return UNIT_LABELS.temperature[units.temperature]
     case 'precipitation':
       return UNIT_LABELS.precipitation[units.precipitation]
+    case 'precipitationRate':
+      return `${UNIT_LABELS.precipitation[units.precipitation]}/h`
     case 'percent':
       return '%'
   }

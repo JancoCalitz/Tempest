@@ -7,6 +7,8 @@ import { WorkspaceMessage } from '../../components/WorkspaceMessage'
 import { LayerKey } from '../layers/LayerKey'
 import { useLayers } from '../layers/layersContext'
 import { buildOverlay } from '../layers/overlay'
+import { tileTemplate } from '../../services/librewxr'
+import { RAIN_CREDIT, RAIN_MAX_LEVEL, SATELLITE_CREDIT, SATELLITE_MAX_LEVEL, type ImageTiles } from './imageTiles'
 import { imageryNote, type ImageryStatus } from './imagery'
 import { useGlobeQuality } from './globeQuality'
 import { hasWebGL } from './webgl'
@@ -25,11 +27,24 @@ export function GlobeView() {
   const { selected, select } = useSelection()
   const { places } = useSavedPlaces()
   const selectPoint = useCallback((p: GeoPoint) => select({ ...p, origin: 'globe' }), [select])
-  const { active, grid, timeIndex, opacity } = useLayers()
+  const { active, image, grid, imagery: frames, timeIndex, opacity, lightning } = useLayers()
   const field = grid.status === 'ready' ? grid.field : null
   const overlay = useMemo(
     () => (active && field ? buildOverlay(active, field, timeIndex, opacity) : null),
     [active, field, timeIndex, opacity],
+  )
+  const frame = image && frames.status === 'ready' ? frames.frames[timeIndex] : null
+  const tiles = useMemo<ImageTiles | null>(
+    () =>
+      image && frame
+        ? {
+            url: tileTemplate(frame, { lightning: image.product === 'rain' && lightning }),
+            opacity,
+            maximumLevel: image.product === 'rain' ? RAIN_MAX_LEVEL : SATELLITE_MAX_LEVEL,
+            credit: image.product === 'rain' ? RAIN_CREDIT : SATELLITE_CREDIT,
+          }
+        : null,
+    [image, frame, lightning, opacity],
   )
 
   if (!webgl) {
@@ -55,7 +70,7 @@ export function GlobeView() {
           </WorkspaceMessage>
         }
       >
-        <CesiumGlobe onImageryStatus={setImagery} selected={selected} onSelect={selectPoint} overlay={overlay} saved={places} quality={quality} />
+        <CesiumGlobe onImageryStatus={setImagery} selected={selected} onSelect={selectPoint} overlay={overlay} tiles={tiles} saved={places} quality={quality} />
         <div className={styles.overlays}>
           {note && (
             <p className={styles.note} role="note">
