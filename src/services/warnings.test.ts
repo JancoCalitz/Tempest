@@ -1,0 +1,192 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  candidateSources,
+  clearWarningsCache,
+  containsPoint,
+  dwdAlertsUrl,
+  fetchWarnings,
+  parseDwd,
+  parseEccc,
+  parseNws,
+} from './warnings'
+
+const square = (w: number, s: number, e: number, n: number) => [
+  [w, s],
+  [e, s],
+  [e, n],
+  [w, n],
+  [w, s],
+]
+
+const nwsBody = {
+  features: [
+    {
+      properties: {
+        id: 'urn:nws:1',
+        event: 'Flood Advisory',
+        headline: 'Flood Advisory until 5:15PM EST',
+        severity: 'Minor',
+        certainty: 'Likely',
+        urgency: 'Expected',
+        sent: '2026-12-14T05:15:00-05:00',
+        effective: '2026-12-14T05:15:00-05:00',
+        onset: null,
+        expires: '2026-12-14T17:15:00-05:00',
+        ends: null,
+        areaDesc: 'Henderson, NC',
+        description: '* WHAT...Minor flooding.',
+        instruction: "Turn around, don't drown.",
+      },
+    },
+    { properties: { event: null } },
+  ],
+}
+
+const ecccFeature = (status: string, geometry: unknown) => ({
+  id: 'abc_fea1-1',
+  geometry,
+  properties: {
+    alert_name_en: 'special weather statement',
+    alert_type: 'statement',
+    risk_colour_en: 'yellow',
+    status_en: status,
+    publication_datetime: '2026-12-14T08:58:12.129Z',
+    expiration_datetime: '2026-12-15T00:58:12.129Z',
+    event_end_datetime: '2026-12-16T09:00:00.000Z',
+    feature_name_en: 'Halifax Metro',
+    alert_text_en: 'Wet and windy conditions.',
+  },
+})
+
+const dwdFeature = (id: string, extra: Record<string, unknown> = {}) => ({
+  properties: {
+    IDENTIFIER: id,
+    STATUS: 'Actual',
+    MSGTYPE: 'Alert',
+    EVENT: 'FROST',
+    HEADLINE: 'Amtliche WARNUNG vor FROST',
+    SEVERITY: 'Minor',
+    CERTAINTY: 'Likely',
+    URGENCY: 'Immediate',
+    SENT: '2026-12-14T10:20:00Z',
+    ONSET: '2026-12-14T11:00:00Z',
+    EXPIRES: '2026-12-15T02:00:00Z',
+    AREADESC: 'Jarmen',
+    WEB: 'https://dwd.de/warnungen',
+    ...extra,
+  },
+})
+
+describe('coverage', () => {
+  it('chooses services by country code when geocoding supplied one', () => {
+    expect(candidateSources({ lat: 0, lon: 0, countryCode: 'us' })).toEqual(['nws'])
+    expect(candidateSources({ lat: 0, lon: 0, countryCode: 'CA' })).toEqual(['eccc'])
+    expect(candidateSources({ lat: 0, lon: 0, countryCode: 'DE' })).toEqual(['dwd'])
+    expect(candidateSources({ lat: -33.9, lon: 18.4, countryCode: 'ZA' })).toEqual([])
+  })
+
+  it('falls back to rough extents for points picked on the globe', () => {
+    expect(candidateSources({ lat: 18.4, lon: -66.1 })).toEqual(['nws'])
+    // Toronto lies inside both boxes; each service then answers for itself.
+    expect(candidateSources({ lat: 43.65, lon: -79.38 })).toEqual(['nws', 'eccc'])
+    expect(candidateSources({ lat: 52.5, lon: 13.4 })).toEqual(['dwd'])
+    expect(candidateSources({ lat: 48.85, lon: 2.35 })).toEqual([])
+  })
+
+  it('tests points against polygons, holes included', () => {
+    const donut = { type: 'Polygon', coordinates: [square(0, 0, 10, 10), square(4, 4, 6, 6)] }
+    expect(containsPoint(donut, 2, 2)).toBe(true)
+    expect(containsPoint(donut, 5, 5)).toBe(false)
+    expect(containsPoint({ type: 'MultiPolygon', coordinates: [[square(20, 20, 21, 21)], [square(0, 0, 1, 1)]] }, 0.5, 0.5)).toBe(
+      true,
+    )
+    expect(containsPoint({ type: 'Point', coordinates: [0, 0] }, 0, 0)).toBe(false)
+  })
+})
+
+describe('parsers', () => {
+  it('keeps NWS wording and labels expiry when no end time is given', () => {
+    const [a, ...rest] = parseNws(nwsBody, 35.3, -82.4)
+    expect(rest).toHaveLength(0)
+    expect(a.event).toBe('Flood Advisory')
+    expect(a.terms).toEqual([
+      { label: 'Severity', value: 'Minor' },
+      { label: 'Certainty', value: 'Likely' },
+      { label: 'Urgency', value: 'Expected' },
+    ])
+    expect(a.onset?.toISOString()).toBe('2026-12-14T10:15:00.000Z')
+    expect(a.untilLabel).toBe('Expires')
+    expect(a.link).toBe('https://forecast.weather.gov/MapClick.php?lat=35.3000&lon=-82.4000')
+  })
+
+  it('keeps only active Canadian alerts whose zone contains the point', () => {
+    const zone = { type: 'Polygon', coordinates: [square(-64, 44, -63, 45)] }
+    const elsewhere = { type: 'Polygon', coordinates: [square(-60, 44, -59, 45)] }
+    const alerts = parseEccc(
+      { features: [ecccFeature('issued', zone), ecccFeature('ended', zone), ecccFeature('issued', elsewhere)] },
+      44.65,
+      -63.57,
+    )
+    expect(alerts).toHaveLength(1)
+    expect(alerts[0].event).toBe('Special weather statement')
+    expect(alerts[0].terms).toContainEqual({ label: 'Colour', value: 'Yellow' })
+    expect(alerts[0].untilLabel).toBe('Event ends')
+  })
+
+  it('drops cancelled and duplicate DWD warnings', () => {
+    const alerts = parseDwd({
+      features: [dwdFeature('a'), dwdFeature('a'), dwdFeature('b', { MSGTYPE: 'Cancel' }), dwdFeature('c', { STATUS: 'Test' })],
+    })
+    expect(alerts.map((a) => a.id)).toEqual(['a'])
+    expect(alerts[0].event).toBe('FROST')
+  })
+
+  it('asks DWD for a lon/lat point', () => {
+    const url = new URL(dwdAlertsUrl(52.5, 13.4))
+    expect(url.searchParams.get('CQL_FILTER')).toBe('INTERSECTS(THE_GEOM,SRID=4326;POINT(13.4000 52.5000))')
+  })
+})
+
+describe('fetchWarnings', () => {
+  const fetchMock = vi.fn<typeof fetch>()
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
+
+  beforeEach(() => {
+    clearWarningsCache()
+    fetchMock.mockReset()
+    vi.stubGlobal('fetch', fetchMock)
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('returns nothing, without asking, where no service is connected', async () => {
+    expect(await fetchWarnings({ lat: -33.9, lon: 18.4, countryCode: 'ZA', origin: 'search' })).toEqual([])
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('treats an NWS "out of bounds" answer as not covered', async () => {
+    fetchMock.mockImplementation(async (url) =>
+      String(url).includes('weather.gov')
+        ? json({ title: 'Invalid Parameter', detail: 'Parameter "point" is invalid: out of bounds' }, 400)
+        : json({ features: [] }),
+    )
+    // Toronto: the NWS declines, Canada's zone layer has no zone here in this fake.
+    expect(await fetchWarnings({ lat: 43.65, lon: -79.38, origin: 'globe' })).toEqual([])
+  })
+
+  it('reports a covered place with no alerts as covered and empty', async () => {
+    fetchMock.mockResolvedValue(json({ features: [] }))
+    const [outcome] = await fetchWarnings({ lat: 39.74, lon: -104.99, countryCode: 'US', origin: 'search' })
+    expect(outcome).toMatchObject({ status: 'ok', alerts: [], source: { id: 'nws' } })
+  })
+
+  it('reports a failing service on its own, and does not cache the failure', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('offline'))
+    const place = { lat: 52.5, lon: 13.4, countryCode: 'DE', origin: 'search' } as const
+    const [failed] = await fetchWarnings(place)
+    expect(failed).toMatchObject({ status: 'error', message: 'Could not reach Deutscher Wetterdienst.' })
+
+    fetchMock.mockResolvedValue(json({ features: [dwdFeature('a')] }))
+    const [ok] = await fetchWarnings(place)
+    expect(ok.status === 'ok' && ok.alerts.map((a) => a.event)).toEqual(['FROST'])
+  })
+})
