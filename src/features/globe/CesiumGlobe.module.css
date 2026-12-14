@@ -58,6 +58,14 @@
   opacity: 0.75;
 }
 
+/* The ion logo is a link: give it a touch target of at least 24 px (WCAG 2.5.8). */
+@media (pointer: coarse) {
+  .credits :global(.cesium-credit-logoContainer) a {
+    display: inline-block;
+    padding-block: 0.375rem;
+  }
+}
+
 /* Keyboard focus on the globe: an inset ring drawn above the canvas. */
 .canvas:focus-visible {
   box-shadow: none;
