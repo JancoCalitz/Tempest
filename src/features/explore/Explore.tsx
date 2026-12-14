@@ -5,6 +5,7 @@ import { EmptyState } from '../../components/States'
 import { formatLatLon } from '../../utils/geo'
 import { GlobeView } from '../globe/GlobeView'
 import { placeLabel, placeSubtitle } from '../search/place'
+import { UnitsSettings } from '../settings/UnitsSettings'
 import styles from './Explore.module.css'
 
 export function ExploreWorkspace() {
@@ -52,6 +53,9 @@ export function ExplorePanel() {
           Nothing saved. Places you save are kept in this browser only and are not synced between
           devices.
         </p>
+      </Section>
+      <Section heading="Units">
+        <UnitsSettings />
       </Section>
     </>
   )
