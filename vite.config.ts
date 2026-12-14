@@ -1,6 +1,7 @@
 import react from '@vitejs/plugin-react'
 import { viteStaticCopy } from 'vite-plugin-static-copy'
 import { defineConfig } from 'vitest/config'
+import { serviceWorker } from './build/serviceWorker.ts'
 
 // Served as a GitHub Pages project site: https://jancocalitz.github.io/Tempest/
 const base = '/Tempest/'
@@ -23,6 +24,7 @@ export default defineConfig({
         rename: { stripBase: 4 },
       })),
     }),
+    serviceWorker(),
   ],
   build: {
     // CesiumJS is ~4 MB minified (~1 MB gzip). It is lazy-loaded in its own
