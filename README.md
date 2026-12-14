@@ -163,14 +163,20 @@ Tempest has no accounts, no server of its own and no analytics or tracking.
 
 ## Browser support and testing
 
-Tempest targets current versions of Chromium-based browsers (Chrome, Edge), Firefox and Safari with WebGL 2.
+Tempest targets browsers from about 2022 onwards with WebGL 2: Chrome and Edge 107+, Firefox 104+ and Safari 16+. Newer features such as `:has()` and `text-wrap` only refine the styling.
 
-What has been checked, and how:
+Beyond the unit tests (`npm test`), the production build has been checked in real browser engines with scripted runs. The engines were Chromium, Firefox and WebKit (Safari's engine), all headless and using software WebGL.
 
-- **Chromium (Edge 159, headless, software WebGL):** every view at 1440 × 900, 1024 × 768, 768 × 1024, 390 × 844 and 360 × 740, with and without a selected place. Touch was emulated at phone sizes. An [axe-core](https://github.com/dequelabs/axe-core) scan found no violations in any of these 50 states, and no view scrolls sideways.
-- **Firefox 150 (headless):** every view at 1440 × 900 and 390 × 844, including the globe and charts. No axe violations.
-- **Installability and offline:** checked in Chromium against the live site.
-- **Not yet checked:** Safari (macOS and iOS) and real phones and tablets. Touch gestures have been tested only by emulation, and frame rates only with software rendering.
+- **Screen sizes and devices:** every view at five widths from 1440 to 360 px, plus emulated iPhone 13, iPad and Pixel 7. An [axe-core](https://github.com/dequelabs/axe-core) accessibility scan finds no violations, and no view scrolls sideways.
+- **Touch:** taps, one-finger drags, two-finger pinches and sheet drags. A drag rotates the globe without selecting, a pinch never zooms the page, and every touch target is at least 24 px.
+- **Network faults on every view:** overloaded server (503), rate limiting (429), dropped connection, unreadable and wrongly shaped responses, 30–90 % of values missing, slow 3G, and an outage followed by recovery. Each view shows its own error with "Try again", missing values stay missing (never zero), and Try again recovers once the service is back. Temporary failures are retried twice automatically, and requests time out after 20 seconds.
+- **Out-of-order answers:** a slow answer for a place the user has already left never replaces the newer place's data.
+- **Awkward places:** both poles, polar night and midnight sun, both sides of the date line, UTC+14, half-hour and 45-minute offsets, open ocean, 0° 0°, below sea level and Everest.
+- **Browser conditions:** device time zone and language (the place's own time zone is always used), storage that is corrupted, full or blocked, Windows high contrast and reduced motion.
+- **Long sessions:** 30 cycles through every view with layer playback, place changes and chart switching. Memory levels off, and event listeners and page elements do not grow.
+- **Installability and offline use:** checked in Chromium against the live site.
+
+Not yet checked: Safari itself and real phones and tablets. WebKit is Safari's engine but not Safari, touch was emulated, and frame rates were measured only with software rendering.
 
 ## Known limitations
 
