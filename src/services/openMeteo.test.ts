@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  RETRY,
   WeatherServiceError,
   clearOpenMeteoCache,
   fetchForecast,
@@ -19,10 +20,14 @@ function jsonResponse(body: unknown, init: ResponseInit = {}) {
 
 const fetchMock = vi.fn<typeof fetch>()
 
+const DEFAULT_RETRY = { ...RETRY, delays: [...RETRY.delays] }
+
 beforeEach(() => {
   clearOpenMeteoCache()
   fetchMock.mockReset()
   vi.stubGlobal('fetch', fetchMock)
+  // Real backoff waits would make the suite slow; the policy is the same.
+  Object.assign(RETRY, { ...DEFAULT_RETRY, delays: [1, 1] })
 })
 
 afterEach(() => {
@@ -61,7 +66,7 @@ describe('parseForecast', () => {
 
   it('rejects structurally broken responses', () => {
     expect(() => parseForecast({ ...forecastBody, current: undefined }, retrievedAt)).toThrow(WeatherServiceError)
-    expect(() => parseForecast('nope', retrievedAt)).toThrow(/Unexpected Open-Meteo response/)
+    expect(() => parseForecast('nope', retrievedAt)).toThrow(/Open-Meteo sent a response Tempest could not read/)
   })
 })
 
@@ -87,8 +92,10 @@ describe('fetchForecast', () => {
     )
     await expect(fetchForecast(1, 1)).rejects.toMatchObject({
       kind: 'provider',
-      message: 'Latitude must be in range of -90 to 90°.',
+      message: 'Open-Meteo reported: Latitude must be in range of -90 to 90°.',
     })
+    // A 4xx is the request's fault: no retry.
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it('distinguishes rate limiting, with retry-after', async () => {
@@ -96,12 +103,75 @@ describe('fetchForecast', () => {
     await expect(fetchForecast(1, 1)).rejects.toMatchObject({ kind: 'rate-limit', retryAfter: 30 })
   })
 
-  it('maps network failures, but lets aborts through untouched', async () => {
-    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  it('maps network failures after retrying, but lets a cancel through untouched', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
     await expect(fetchForecast(1, 1)).rejects.toMatchObject({ kind: 'network' })
+    expect(fetchMock).toHaveBeenCalledTimes(3)
 
-    fetchMock.mockRejectedValueOnce(new DOMException('aborted', 'AbortError'))
-    await expect(fetchForecast(2, 2)).rejects.toMatchObject({ name: 'AbortError' })
+    fetchMock.mockReset()
+    const controller = new AbortController()
+    fetchMock.mockImplementation((_url, init) => {
+      controller.abort()
+      return Promise.reject(init?.signal?.reason ?? new DOMException('aborted', 'AbortError'))
+    })
+    await expect(fetchForecast(2, 2, controller.signal)).rejects.toMatchObject({ name: 'AbortError' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('retries an overloaded server and succeeds', async () => {
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ error: true, reason: 'The service is overloaded' }, { status: 503 }))
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce(jsonResponse(forecastBody))
+    const f = await fetchForecast(3, 3)
+    expect(f.hourly.length).toBeGreaterThan(0)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+
+  it('gives up after two retries with a readable message', async () => {
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(jsonResponse({ error: true, reason: 'The service is overloaded' }, { status: 503 })),
+    )
+    await expect(fetchForecast(4, 4)).rejects.toMatchObject({
+      kind: 'provider',
+      message: 'Open-Meteo reported: The service is overloaded.',
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+
+  it('waits out a short Retry-After, then succeeds', async () => {
+    RETRY.maxRetryAfter = 0.05
+    fetchMock
+      .mockResolvedValueOnce(new Response('', { status: 429, headers: { 'retry-after': '0.02' } }))
+      .mockResolvedValueOnce(jsonResponse(forecastBody))
+    await expect(fetchForecast(5, 5)).resolves.toBeTruthy()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('ends a request that hangs, and says so', async () => {
+    RETRY.timeoutMs = 20
+    fetchMock.mockImplementation(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+        }),
+    )
+    await expect(fetchForecast(6, 6)).rejects.toMatchObject({
+      kind: 'network',
+      message: 'Open-Meteo did not answer within 0.02 seconds.',
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+
+  it('stops waiting between retries when cancelled', async () => {
+    RETRY.delays = [10_000, 10_000]
+    const controller = new AbortController()
+    fetchMock.mockImplementation(() => {
+      setTimeout(() => controller.abort(), 5)
+      return Promise.reject(new TypeError('Failed to fetch'))
+    })
+    await expect(fetchForecast(7, 7, controller.signal)).rejects.toMatchObject({ name: 'AbortError' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it('builds a URL with rounded coordinates', () => {

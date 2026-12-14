@@ -10,6 +10,7 @@ import type {
   Place,
 } from '../types/weather'
 import { clampLat, normalizeLon } from '../utils/geo'
+import { abortError, withTimeout } from './http'
 
 // Adapter for the Open-Meteo forecast and geocoding APIs (no key required).
 // Docs: https://open-meteo.com/en/docs · Data licence: CC BY 4.0, attribution required.
@@ -80,12 +81,15 @@ export class WeatherServiceError extends Error {
   readonly kind: WeatherErrorKind
   /** Seconds to wait before retrying, when the provider says so. */
   readonly retryAfter?: number
+  /** A server-side failure that may clear by itself (HTTP 5xx). */
+  readonly transient: boolean
 
-  constructor(kind: WeatherErrorKind, message: string, retryAfter?: number) {
+  constructor(kind: WeatherErrorKind, message: string, retryAfter?: number, transient = false) {
     super(message)
     this.name = 'WeatherServiceError'
     this.kind = kind
     this.retryAfter = retryAfter
+    this.transient = transient
   }
 }
 
@@ -165,7 +169,7 @@ export function unixDate(v: unknown): Date | null {
 }
 
 export function invalid(what: string): never {
-  throw new WeatherServiceError('invalid-response', `Unexpected Open-Meteo response: ${what}`)
+  throw new WeatherServiceError('invalid-response', `Open-Meteo sent a response Tempest could not read (${what}).`)
 }
 
 /** Reads a parallel array from a block, padding with nulls when absent or short. */
@@ -177,38 +181,115 @@ export function column(block: Json, key: string, length: number): unknown[] {
 
 // ---------------------------------------------------------------- fetching
 
+/**
+ * Retry policy for transient failures: dropped connections, timeouts, rate
+ * limits and overloaded servers. Exported so tests can shorten the waits.
+ */
+export const RETRY = {
+  /** Wait before each retry, in ms. Two retries, then the error is shown. */
+  delays: [1_000, 3_000] as number[],
+  /** Longest Retry-After Tempest will wait for silently, in seconds. */
+  maxRetryAfter: 10,
+  /** Per-attempt time limit, in ms. */
+  timeoutMs: 20_000,
+}
+
+function sentence(text: string): string {
+  const t = text.trim()
+  return /[.!?]$/.test(t) ? t : `${t}.`
+}
+
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(abortError())
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    const onAbort = () => {
+      clearTimeout(timer)
+      reject(abortError())
+    }
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
+/** Errors worth another attempt: the same request may well succeed shortly. */
+function isTransient(err: unknown): err is WeatherServiceError {
+  return err instanceof WeatherServiceError && (err.kind === 'network' || err.kind === 'rate-limit' || err.transient)
+}
+
+async function attempt(url: string, signal?: AbortSignal): Promise<unknown> {
+  // A hung connection ends after the time limit, while a caller's cancel stays a cancel.
+  const limit = withTimeout(signal, RETRY.timeoutMs)
+  try {
+    let response: Response
+    try {
+      response = await fetch(url, { signal: limit.signal })
+    } catch {
+      if (signal?.aborted) throw abortError()
+      throw new WeatherServiceError(
+        'network',
+        limit.timedOut()
+          ? `Open-Meteo did not answer within ${RETRY.timeoutMs / 1000} seconds.`
+          : 'Could not reach Open-Meteo. Check your connection.',
+      )
+    }
+
+    if (response.status === 429) {
+      const retry = Number(response.headers.get('retry-after'))
+      throw new WeatherServiceError(
+        'rate-limit',
+        'Open-Meteo is limiting requests right now. Try again shortly.',
+        Number.isFinite(retry) && retry > 0 ? retry : undefined,
+      )
+    }
+
+    // 5xx: the server failed, not the request; worth retrying.
+    const serverError = response.status >= 500
+    let body: unknown
+    try {
+      body = await response.json()
+    } catch {
+      if (signal?.aborted) throw abortError()
+      throw new WeatherServiceError(
+        'invalid-response',
+        `Open-Meteo returned an unreadable response (HTTP ${response.status}).`,
+        undefined,
+        serverError,
+      )
+    }
+
+    if (isObject(body) && body.error === true) {
+      const reason = str(body.reason)
+      throw new WeatherServiceError(
+        'provider',
+        reason ? `Open-Meteo reported: ${sentence(reason)}` : 'Open-Meteo rejected the request.',
+        undefined,
+        serverError,
+      )
+    }
+    if (!response.ok) {
+      throw new WeatherServiceError('provider', `Open-Meteo returned HTTP ${response.status}.`, undefined, serverError)
+    }
+    return body
+  } finally {
+    limit.done()
+  }
+}
+
 export async function getJson(url: string, signal?: AbortSignal): Promise<unknown> {
-  let response: Response
-  try {
-    response = await fetch(url, { signal })
-  } catch (err) {
-    if (err instanceof DOMException && err.name === 'AbortError') throw err
-    throw new WeatherServiceError('network', 'Could not reach Open-Meteo. Check your connection.')
+  for (let i = 0; ; i++) {
+    try {
+      return await attempt(url, signal)
+    } catch (err) {
+      if (!isTransient(err) || i >= RETRY.delays.length) throw err
+      // Honour a short Retry-After; a long one is the user's call, via "Try again".
+      if (err.retryAfter !== undefined && err.retryAfter > RETRY.maxRetryAfter) throw err
+      const wait = Math.max(RETRY.delays[i], (err.retryAfter ?? 0) * 1000)
+      await sleep(wait, signal)
+    }
   }
-
-  if (response.status === 429) {
-    const retry = Number(response.headers.get('retry-after'))
-    throw new WeatherServiceError(
-      'rate-limit',
-      'Open-Meteo is limiting requests right now. Try again shortly.',
-      Number.isFinite(retry) && retry > 0 ? retry : undefined,
-    )
-  }
-
-  let body: unknown
-  try {
-    body = await response.json()
-  } catch {
-    throw new WeatherServiceError('invalid-response', `Open-Meteo returned an unreadable response (HTTP ${response.status}).`)
-  }
-
-  if (isObject(body) && body.error === true) {
-    throw new WeatherServiceError('provider', str(body.reason) ?? 'Open-Meteo rejected the request.')
-  }
-  if (!response.ok) {
-    throw new WeatherServiceError('provider', `Open-Meteo returned HTTP ${response.status}.`)
-  }
-  return body
 }
 
 // --------------------------------------------------------------- geocoding
