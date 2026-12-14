@@ -47,7 +47,7 @@ export const DAILY_METRICS: { id: DailyMetric; label: string }[] = [
 // ------------------------------------------------------------------ helpers
 
 type Value = number | null
-type Row = [label: string, value: string]
+export type Row = [label: string, value: string]
 
 function convert(values: Value[], fn: (v: number) => number, digits = 1): Value[] {
   const f = 10 ** digits
@@ -68,7 +68,7 @@ function rangeText(values: Value[], unit: string, digits = 0): string {
   return r[0] === r[1] ? `${fmt(r[0])}${sep}${unit} throughout` : `from ${fmt(r[0])} to ${fmt(r[1])}${sep}${unit}`
 }
 
-function tooltipHtml(title: string, rows: Row[]): string {
+export function tooltipHtml(title: string, rows: Row[]): string {
   const body = rows
     .map(
       ([label, value]) =>
@@ -78,7 +78,7 @@ function tooltipHtml(title: string, rows: Row[]): string {
   return `<div style="font-weight:500;margin-bottom:4px">${title}</div>${body}`
 }
 
-interface Frame {
+export interface Frame {
   categories: string[]
   /** Which category indices get an axis label and a day divider. */
   showLabel: (index: number) => boolean
@@ -90,7 +90,7 @@ interface Frame {
   scale?: boolean
 }
 
-function base(frame: Frame, series: unknown[]): EChartsCoreOption {
+export function base(frame: Frame, series: unknown[]): EChartsCoreOption {
   return {
     textStyle: { fontFamily: CHART.sans, color: CHART.text2 },
     grid: { left: 8, right: 12, top: 28, bottom: 8, containLabel: true },
