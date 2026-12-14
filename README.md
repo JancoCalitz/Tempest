@@ -87,6 +87,17 @@ What these layers are, and are not:
 - Open-Meteo's best-match forecast does not report a model run time.
 - One grid uses about 121 Open-Meteo calls; the free tier allows 600 a minute and 10,000 a day. Grid centres snap to a 3° lattice and are cached for 10 minutes, so nearby selections reuse one request. Nothing is requested until a layer is switched on.
 
+## Model comparison lab
+
+**Lab** compares global forecast models for the selected place over the next 7 days. The models are ECMWF IFS, NOAA GFS, DWD ICON, Met Office Global, Météo-France ARPEGE and JMA GSM.
+
+- Choose up to three models and one variable: hourly temperature, hourly wind speed, or daily precipitation totals. Each model keeps its colour slot, line style and end label while you swap the others.
+- The grey band is the range between the chosen models. It is drawn only where every chosen model has a value, so it stops when a shorter-range model (ARPEGE reaches about 4 days) runs out, instead of quietly narrowing. The table under the chart gives each model's day and the widest gap.
+- **Model runs** lists each model's latest run, when it became available, how often it updates, its native output step and how far its data reaches. These times come from Open-Meteo's [model update metadata](https://open-meteo.com/en/docs/model-updates). That metadata does not count against request limits. A run that has stopped updating is marked out of date, and a run time the provider does not report is labelled as missing.
+- The range is disagreement between a few deterministic runs, not a probability. The page explains this, along with grid spacing and interpolated time steps (ECMWF publishes 3-hourly and JMA 6-hourly values).
+- Regional "seamless" blends and GEM are left out. The blends change source by location, so no single run time describes them, and GEM's metadata currently reports a run months old.
+- One Lab request covers all six models (about 2 Open-Meteo calls) and is cached for 10 minutes.
+
 ## Deployment
 
 Pushes to `main` run `.github/workflows/deploy.yml`, which type-checks, lints, tests, builds and publishes `dist/` to GitHub Pages at <https://jancocalitz.github.io/Tempest/>.
