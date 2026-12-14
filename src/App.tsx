@@ -16,11 +16,13 @@ import { ForecastsWorkspace } from './features/forecasts/Forecasts'
 import { LabWorkspace } from './features/models/Lab'
 import { InsightsWorkspace } from './features/insights/Insights'
 import { LayersProvider } from './features/layers/LayersProvider'
-import { GlobeView } from './features/globe/GlobeView'
+import { PersistentGlobe } from './features/globe/GlobeView'
 import { RadarPanel, RadarSummary } from './features/radar/Radar'
 
 interface SectionConfig {
-  workspace: ReactNode
+  /** Sections on the globe show the shared, persistent globe as their workspace. */
+  globe?: boolean
+  workspace?: ReactNode
   /** Detail panel title + content; omitted for full-width sections. */
   panel?: { title: string; content: ReactNode; summary?: ReactNode }
   /** Time-driven sections show the timeline. */
@@ -29,13 +31,12 @@ interface SectionConfig {
 
 const SECTIONS: Record<Route, SectionConfig> = {
   explore: {
-    // Same component in both sections, so React keeps one globe (and camera) across them.
-    workspace: <GlobeView />,
+    globe: true,
     panel: { title: 'Location', content: <ExplorePanel />, summary: <ExploreSummary /> },
     timeline: true,
   },
   radar: {
-    workspace: <GlobeView />,
+    globe: true,
     panel: { title: 'Layers', content: <RadarPanel />, summary: <RadarSummary /> },
     timeline: true,
   },
@@ -70,7 +71,13 @@ function Tempest() {
     <AppShell
       route={route}
       layout={layout}
-      workspace={section.workspace}
+      workspace={
+        <>
+          {/* One globe for the session: hidden, not destroyed, in the other sections. */}
+          <PersistentGlobe visible={!!section.globe} />
+          {section.workspace}
+        </>
+      }
       workspaceFooter={section.timeline ? <TimelineBar /> : undefined}
       details={
         section.panel && (

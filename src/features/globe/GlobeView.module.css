@@ -1,3 +1,17 @@
+/*
+ * Holds the globe for the whole session once it has been shown. Other sections
+ * hide it (display: none stops Cesium drawing) instead of destroying it:
+ * CesiumJS leaves a style element and some listeners behind on every teardown.
+ */
+.host {
+  position: absolute;
+  inset: 0;
+}
+
+.host[hidden] {
+  display: none;
+}
+
 /* Top-of-globe notes and keys share one stack so they never overlap. */
 .overlays {
   position: absolute;
