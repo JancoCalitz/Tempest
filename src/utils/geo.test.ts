@@ -33,6 +33,12 @@ describe('formatLatLon', () => {
     expect(formatLatLon({ lat: -0.001, lon: 0.004 })).toBe('0.00°, 0.00°')
   })
 
+  it('gives the 180th meridian no hemisphere', () => {
+    expect(formatLatLon({ lat: -10, lon: -179.999 })).toBe('10.00° S, 180.00°')
+    expect(formatLatLon({ lat: -10, lon: 180 }, 0)).toBe('10° S, 180°')
+    expect(formatLatLon({ lat: -10, lon: 179.99 })).toBe('10.00° S, 179.99° E')
+  })
+
   it('wraps longitude and honours precision', () => {
     expect(formatLatLon({ lat: 51.5, lon: 359.9 }, 1)).toBe('51.5° N, 0.1° W')
   })

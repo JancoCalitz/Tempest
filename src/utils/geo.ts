@@ -16,9 +16,10 @@ export function clampLat(lat: number): number {
 }
 
 function hemisphere(value: number, positive: string, negative: string, digits: number): string {
-  // Avoid "-0.00° N": anything that rounds to zero has no hemisphere.
+  // Avoid "-0.00° N": anything that rounds to zero has no hemisphere, and
+  // neither does the 180th meridian, which is both east and west.
   const rounded = Number(Math.abs(value).toFixed(digits))
-  const suffix = rounded === 0 ? '' : value > 0 ? ` ${positive}` : ` ${negative}`
+  const suffix = rounded === 0 || (positive === 'E' && rounded === 180) ? '' : value > 0 ? ` ${positive}` : ` ${negative}`
   return `${rounded.toFixed(digits)}°${suffix}`
 }
 
