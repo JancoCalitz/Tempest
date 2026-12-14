@@ -17,6 +17,7 @@ import { placeLabel } from '../search/place'
 import { useLocationTimeZone } from '../timeline/useLocationTimeZone'
 import { SourceNote } from '../weather/SourceNote'
 import { ImageLayerDetails } from './ImageLayerDetails'
+import { WarningAreas } from './WarningAreas'
 import styles from './Radar.module.css'
 
 const CHOOSABLE = LAYERS.filter((l): l is GridLayer | ImageLayer => l.status !== 'planned')
@@ -28,6 +29,7 @@ export function RadarPanel() {
       <LayerChoice />
       {image && <ImageLayerDetails layer={image} />}
       {active && <ActiveLayer layer={active} />}
+      <WarningAreas />
     </>
   )
 }

@@ -1,7 +1,7 @@
 // Official warnings from national meteorological services. These are kept
 // apart from anything Tempest derives from model forecasts.
 
-export type WarningSourceId = 'nws' | 'eccc' | 'dwd'
+export type WarningSourceId = 'nws' | 'eccc' | 'dwd' | 'saws'
 
 export interface WarningSource {
   id: WarningSourceId

@@ -15,6 +15,12 @@ vi.mock('../../services/openMeteo', async (importOriginal) => ({
   fetchForecast: api.fetchForecast,
 }))
 
+// Cape Town is covered by SAWS; this file is about the forecast, so warnings answer "none".
+vi.mock('../../services/warnings', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../services/warnings')>()),
+  fetchWarnings: vi.fn().mockResolvedValue([]),
+}))
+
 const { parseForecast, WeatherServiceError } = await import('../../services/openMeteo')
 const { ExplorePanel, ExploreSummary } = await import('../explore/Explore')
 

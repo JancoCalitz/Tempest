@@ -159,3 +159,14 @@
   font-size: var(--text-sm);
   color: var(--text-1);
 }
+
+/* Text tag, not colour: the meaning is in the words. */
+.tag {
+  display: inline-block;
+  margin: 0 0 var(--space-2);
+  padding: 1px var(--space-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  color: var(--text-1);
+}

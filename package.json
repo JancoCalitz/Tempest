@@ -10,7 +10,8 @@
     "lint": "oxlint",
     "test": "vitest run",
     "test:watch": "vitest",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "saws": "node scripts/fetch-saws-warnings.ts public/data/saws-warnings.json"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.3.2",

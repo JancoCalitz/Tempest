@@ -7,6 +7,7 @@ import type { OfficialAlert, SourceOutcome } from '../../types/warnings'
 import type { Place } from '../../types/weather'
 import { formatAge, formatClock, formatDay, zoneAbbreviation } from '../../utils/time'
 import { useWarnings } from './useWarnings'
+import { mentionsHail } from './mentionsHail'
 import styles from './OfficialWarnings.module.css'
 
 interface OfficialWarningsProps {
@@ -146,6 +147,7 @@ function AlertItem({
       <Heading className={styles.event} lang={lang}>
         {alert.event}
       </Heading>
+      {mentionsHail(alert) && <p className={styles.tag}>Mentions hail</p>}
       {alert.headline && (
         <p className={styles.headline} lang={lang}>
           {alert.headline}

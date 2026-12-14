@@ -1,6 +1,7 @@
 import './cesiumBase'
 import 'cesium/Build/Cesium/Widgets/CesiumWidget/CesiumWidget.css'
 import {
+  ArcType,
   Cartesian2,
   Cartesian3,
   Cartographic,
@@ -16,6 +17,10 @@ import {
   Material,
   Math as CesiumMath,
   PerInstanceColorAppearance,
+  PolygonGeometry,
+  PolygonHierarchy,
+  PolylineColorAppearance,
+  PolylineGeometry,
   PointPrimitiveCollection,
   Primitive,
   Rectangle,
@@ -55,6 +60,8 @@ export interface CesiumGlobeProps {
   overlay?: GlobeOverlay | null
   /** Image-tile layer (rain now, satellite) at the chosen frame, if any. */
   tiles?: ImageTiles | null
+  /** Official warning areas as [lon, lat] rings, outlined on the globe. */
+  warningAreas?: number[][][] | null
   /** Saved places, drawn as small neutral markers. */
   saved?: GeoPoint[]
   /** Rendering detail; reduced suits weaker or battery-limited devices. */
@@ -65,12 +72,16 @@ const SIGNAL = Color.fromCssColorString('#e8a33d')
 const INK = Color.fromCssColorString('#0a0d12')
 const SAVED = Color.fromCssColorString('#a4aebb')
 const COVERAGE_LINE = Color.fromCssColorString('#a9b4c2').withAlpha(0.9)
+/** --danger: official warning areas, kept apart from every data colour by its outline. */
+const WARNING = Color.fromCssColorString('#ef7a62')
 
 /** The overlay floats just above the ellipsoid so they never z-fight with imagery. */
 const OVERLAY_HEIGHT = 1_000
 /** Markers sit above the overlay so a filled cell never hides them; the selection on top. */
 const MARKER_HEIGHT = 2_500
 const SAVED_HEIGHT = 2_000
+/** Warning areas float just above the layer overlay. */
+const WARNING_HEIGHT = 1_500
 
 function rasterCanvas(overlay: GlobeOverlay): HTMLCanvasElement {
   const { width, height, data } = overlay.raster
@@ -159,6 +170,7 @@ export default function CesiumGlobe({
   onSelect,
   overlay = null,
   tiles = null,
+  warningAreas = null,
   saved = NO_SAVED,
   quality = 'standard',
 }: CesiumGlobeProps) {
@@ -171,6 +183,7 @@ export default function CesiumGlobe({
   /** Image-tile layers, oldest first; the last is the current frame. */
   const tileLayersRef = useRef<ImageryLayer[]>([])
   const tileUrlRef = useRef<string | null>(null)
+  const warningRef = useRef<Primitive[]>([])
   // Latest callbacks without re-creating the widget when they change.
   const statusRef = useRef(onImageryStatus)
   const selectRef = useRef(onSelect)
@@ -269,6 +282,7 @@ export default function CesiumGlobe({
       overlayRef.current = []
       tileLayersRef.current = []
       tileUrlRef.current = null
+      warningRef.current = []
       savedRef.current = null
       if (!widget.isDestroyed()) widget.destroy()
     }
@@ -319,6 +333,53 @@ export default function CesiumGlobe({
     })
     return () => cancelAnimationFrame(frame)
   }, [overlay])
+
+  // Official warning areas: a faint fill and a solid outline above every layer.
+  useEffect(() => {
+    const widget = widgetRef.current
+    if (!widget) return
+    const { primitives } = widget.scene
+    for (const p of warningRef.current) primitives.remove(p)
+    warningRef.current = []
+    if (warningAreas && warningAreas.length > 0) {
+      const hierarchy = (ring: number[][]) => new PolygonHierarchy(Cartesian3.fromDegreesArray(ring.flat()))
+      const fill = new Primitive({
+        geometryInstances: warningAreas.map(
+          (ring) =>
+            new GeometryInstance({
+              geometry: new PolygonGeometry({
+                polygonHierarchy: hierarchy(ring),
+                height: WARNING_HEIGHT,
+                vertexFormat: PerInstanceColorAppearance.FLAT_VERTEX_FORMAT,
+              }),
+              attributes: { color: ColorGeometryInstanceAttribute.fromColor(WARNING.withAlpha(0.14)) },
+            }),
+        ),
+        appearance: new PerInstanceColorAppearance({ flat: true, translucent: true }),
+        asynchronous: false,
+      })
+      const outline = new Primitive({
+        geometryInstances: warningAreas.map(
+          (ring) =>
+            new GeometryInstance({
+              geometry: new PolylineGeometry({
+                positions: Cartesian3.fromDegreesArrayHeights(ring.flatMap(([lon, lat]) => [lon, lat, WARNING_HEIGHT])),
+                width: 2,
+                arcType: ArcType.GEODESIC,
+              }),
+              attributes: { color: ColorGeometryInstanceAttribute.fromColor(WARNING) },
+            }),
+        ),
+        appearance: new PolylineColorAppearance({ translucent: false }),
+        asynchronous: false,
+      })
+      // Above the layer overlay, beneath the marker collections.
+      primitives.add(fill, 0)
+      primitives.add(outline, 1)
+      warningRef.current = [fill, outline]
+    }
+    widget.scene.requestRender()
+  }, [warningAreas])
 
   // Image tiles: add the new frame on top and drop the older ones once its
   // tiles have arrived, so stepping frames never flashes an empty globe.
