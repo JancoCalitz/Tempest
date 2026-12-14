@@ -1,11 +1,32 @@
 import react from '@vitejs/plugin-react'
+import { viteStaticCopy } from 'vite-plugin-static-copy'
 import { defineConfig } from 'vitest/config'
+
+// Served as a GitHub Pages project site: https://jancocalitz.github.io/Tempest/
+const base = '/Tempest/'
+
+// CesiumJS loads web workers, textures and widget CSS at runtime from
+// CESIUM_BASE_URL, so its prebuilt static folders are copied next to the app.
+const cesiumSource = 'node_modules/cesium/Build/Cesium'
+const cesiumBaseUrl = 'cesium'
 
 // https://vite.dev/config/
 export default defineConfig({
-  // Served as a GitHub Pages project site: https://jancocalitz.github.io/Tempest/
-  base: '/Tempest/',
-  plugins: [react()],
+  base,
+  plugins: [
+    react(),
+    viteStaticCopy({
+      targets: ['Workers', 'ThirdParty', 'Assets', 'Widgets'].map((dir) => ({
+        src: `${cesiumSource}/${dir}`,
+        dest: cesiumBaseUrl,
+        // Drop the node_modules/cesium/Build/Cesium prefix: dist/cesium/Workers/…
+        rename: { stripBase: 4 },
+      })),
+    }),
+  ],
+  define: {
+    CESIUM_BASE_URL: JSON.stringify(`${base}${cesiumBaseUrl}/`),
+  },
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
