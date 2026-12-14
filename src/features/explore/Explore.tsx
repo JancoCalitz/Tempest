@@ -6,6 +6,8 @@ import { Section } from '../../components/Section'
 import { EmptyState } from '../../components/States'
 import { formatLatLon } from '../../utils/geo'
 import { formatTemperature } from '../../utils/units'
+import { SavedPlacesList } from '../places/SavedPlacesList'
+import { SaveToggle } from '../places/SaveToggle'
 import { placeLabel, placeSubtitle } from '../search/place'
 import { UnitsSettings } from '../settings/UnitsSettings'
 import { CurrentConditions } from '../weather/CurrentConditions'
@@ -34,7 +36,8 @@ export function ExplorePanel() {
                 <p className={styles.coords}>{formatLatLon(selected)}</p>
               </>
             )}
-            <div>
+            <div className={styles.actions}>
+              <SaveToggle place={selected} />
               <Button size="sm" variant="quiet" onClick={clear}>
                 Clear selection
               </Button>
@@ -69,10 +72,7 @@ export function ExplorePanel() {
         </WeatherStatus>
       )}
       <Section heading="Saved places">
-        <p className="muted">
-          Nothing saved. Places you save are kept in this browser only and are not synced between
-          devices.
-        </p>
+        <SavedPlacesList />
       </Section>
       <Section heading="Units">
         <UnitsSettings />

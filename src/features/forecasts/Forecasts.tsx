@@ -33,6 +33,7 @@ import {
   type DailyMetric,
   type HourlyMetric,
 } from '../charts/forecastCharts'
+import { SaveToggle } from '../places/SaveToggle'
 import { placeLabel, placeSubtitle } from '../search/place'
 import { SourceNote } from '../weather/SourceNote'
 import { WeatherStatus } from '../weather/WeatherStatus'
@@ -84,11 +85,14 @@ function ForecastPage({ forecast }: { forecast: Forecast }) {
   return (
     <div className={styles.page}>
       <header className={styles.header}>
-        <h2 className={styles.title}>{selected ? placeLabel(selected) : formatLatLon({ lat: forecast.gridLat, lon: forecast.gridLon })}</h2>
-        <p className={styles.subtitle}>
-          {selected && placeSubtitle(selected) ? `${placeSubtitle(selected)} · ` : ''}
-          Times are local to this location ({forecast.timezoneAbbreviation}).
-        </p>
+        <div className={styles.headerText}>
+          <h2 className={styles.title}>{selected ? placeLabel(selected) : formatLatLon({ lat: forecast.gridLat, lon: forecast.gridLon })}</h2>
+          <p className={styles.subtitle}>
+            {selected && placeSubtitle(selected) ? `${placeSubtitle(selected)} · ` : ''}
+            Times are local to this location ({forecast.timezoneAbbreviation}).
+          </p>
+        </div>
+        {selected && <SaveToggle place={selected} />}
       </header>
 
       <NowDetails forecast={forecast} now={now} />

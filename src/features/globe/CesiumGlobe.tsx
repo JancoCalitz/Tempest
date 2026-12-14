@@ -47,16 +47,20 @@ export interface CesiumGlobeProps {
   onSelect: (point: GeoPoint) => void
   /** Active forecast layer at the selected valid time, if any. */
   overlay?: GlobeOverlay | null
+  /** Saved places, drawn as small neutral markers. */
+  saved?: GeoPoint[]
 }
 
 const SIGNAL = Color.fromCssColorString('#e8a33d')
 const INK = Color.fromCssColorString('#0a0d12')
+const SAVED = Color.fromCssColorString('#a4aebb')
 const COVERAGE_LINE = Color.fromCssColorString('#a9b4c2').withAlpha(0.9)
 
 /** Overlay cells float just above the ellipsoid so they never z-fight with imagery. */
 const OVERLAY_HEIGHT = 1_000
-/** The marker sits above the overlay so a filled cell never hides it. */
+/** Markers sit above the overlay so a filled cell never hides them; the selection on top. */
 const MARKER_HEIGHT = 2_500
+const SAVED_HEIGHT = 2_000
 
 function overlayPrimitives(overlay: GlobeOverlay): { fill: Primitive; outline: Primitive } {
   const instances = overlay.cells.flatMap((c, i) => {
@@ -111,12 +115,15 @@ function naturalEarth() {
  * The CesiumJS globe. Imported lazily (Cesium is large) and owns the widget's
  * whole lifecycle: create on mount, destroy on unmount.
  */
-export default function CesiumGlobe({ onImageryStatus, selected, onSelect, overlay = null }: CesiumGlobeProps) {
+const NO_SAVED: GeoPoint[] = []
+
+export default function CesiumGlobe({ onImageryStatus, selected, onSelect, overlay = null, saved = NO_SAVED }: CesiumGlobeProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const creditsRef = useRef<HTMLDivElement>(null)
   const widgetRef = useRef<CesiumWidget | null>(null)
   const markerRef = useRef<PointPrimitive | null>(null)
   const overlayRef = useRef<Primitive[]>([])
+  const savedRef = useRef<PointPrimitiveCollection | null>(null)
   // Latest callbacks without re-creating the widget when they change.
   const statusRef = useRef(onImageryStatus)
   const selectRef = useRef(onSelect)
@@ -173,6 +180,9 @@ export default function CesiumGlobe({ onImageryStatus, selected, onSelect, overl
       statusRef.current({ kind: 'fallback', reason: 'no-token' })
     }
 
+    // Saved places first, so the selection marker draws over them.
+    savedRef.current = scene.primitives.add(new PointPrimitiveCollection()) as PointPrimitiveCollection
+
     // Selection marker: signal amber with a dark outline so it reads on land, sea and night side.
     const points = scene.primitives.add(new PointPrimitiveCollection()) as PointPrimitiveCollection
     markerRef.current = points.add({
@@ -210,6 +220,7 @@ export default function CesiumGlobe({ onImageryStatus, selected, onSelect, overl
       widgetRef.current = null
       markerRef.current = null
       overlayRef.current = []
+      savedRef.current = null
       if (!widget.isDestroyed()) widget.destroy()
     }
   }, [])
@@ -230,6 +241,23 @@ export default function CesiumGlobe({ onImageryStatus, selected, onSelect, overl
     }
     widget.scene.requestRender()
   }, [overlay])
+
+  useEffect(() => {
+    const widget = widgetRef.current
+    const points = savedRef.current
+    if (!widget || !points) return
+    points.removeAll()
+    for (const p of saved) {
+      points.add({
+        position: Cartesian3.fromDegrees(p.lon, p.lat, SAVED_HEIGHT),
+        pixelSize: 7,
+        color: SAVED,
+        outlineColor: INK,
+        outlineWidth: 1.5,
+      })
+    }
+    widget.scene.requestRender()
+  }, [saved])
 
   // Reflect the selection: move the marker and fly the camera to it.
   useEffect(() => {

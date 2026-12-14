@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { Route } from './app/routes'
 import { ForecastProvider } from './app/forecast'
+import { SavedPlacesProvider } from './app/savedPlaces'
 import { SelectionProvider } from './app/selection'
 import { UnitsProvider } from './app/units'
 import { useHashRoute } from './app/useHashRoute'
@@ -43,13 +44,15 @@ const SECTIONS: Record<Route, SectionConfig> = {
 export default function App() {
   return (
     <UnitsProvider>
-      <SelectionProvider>
-        <ForecastProvider>
-          <LayersProvider>
-            <Tempest />
-          </LayersProvider>
-        </ForecastProvider>
-      </SelectionProvider>
+      <SavedPlacesProvider>
+        <SelectionProvider>
+          <ForecastProvider>
+            <LayersProvider>
+              <Tempest />
+            </LayersProvider>
+          </ForecastProvider>
+        </SelectionProvider>
+      </SavedPlacesProvider>
     </UnitsProvider>
   )
 }
