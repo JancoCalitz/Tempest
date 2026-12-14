@@ -13,6 +13,7 @@ import {
   UNIT_LABELS,
 } from '../../utils/units'
 import { describeWeather } from '../../utils/weatherCodes'
+import { sunText } from '../../utils/sun'
 import styles from './CurrentConditions.module.css'
 
 /** Current conditions for the selected place, labelled as a model estimate. */
@@ -73,11 +74,11 @@ export function CurrentConditions({ forecast }: { forecast: Forecast }) {
         </div>
         <div>
           <dt>Sunrise</dt>
-          <dd>{clock(today?.sunrise)}</dd>
+          <dd>{sunText(today, 'sunrise', clock)}</dd>
         </div>
         <div>
           <dt>Sunset</dt>
-          <dd>{clock(today?.sunset)}</dd>
+          <dd>{sunText(today, 'sunset', clock)}</dd>
         </div>
       </dl>
 
