@@ -14,13 +14,15 @@ export function DailyList({ forecast, days }: { forecast: Forecast; days?: Daily
 
   return (
     <table className={styles.table}>
-      <thead className="visually-hidden">
+      {/* Headers for assistive tech only. The row collapses to zero height and the text is
+          hidden per cell: hiding the whole <thead> still lets its row lay out and overflow. */}
+      <thead className={styles.srHead}>
         <tr>
-          <th scope="col">Day</th>
-          <th scope="col">Conditions</th>
-          <th scope="col">Chance of precipitation</th>
-          <th scope="col">Low</th>
-          <th scope="col">High</th>
+          {['Day', 'Conditions', 'Chance of precipitation', 'Low', 'High'].map((h) => (
+            <th key={h} scope="col">
+              <span className="visually-hidden">{h}</span>
+            </th>
+          ))}
         </tr>
       </thead>
       <tbody>
