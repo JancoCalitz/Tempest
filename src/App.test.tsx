@@ -43,3 +43,21 @@ describe('App shell', () => {
     expect(search).toHaveAccessibleDescription('Available once live weather is connected')
   })
 })
+
+describe('Timeline', () => {
+  afterEach(() => {
+    window.location.hash = ''
+  })
+
+  it('is shown on time-driven sections with every control disabled', async () => {
+    render(<App />)
+    const timeline = screen.getByRole('region', { name: 'Timeline' })
+    for (const name of ['Step back', 'Play', 'Step forward']) {
+      expect(within(timeline).getByRole('button', { name })).toBeDisabled()
+    }
+    expect(timeline).toHaveTextContent('No time series loaded')
+
+    await goTo('#/forecasts')
+    expect(screen.queryByRole('region', { name: 'Timeline' })).not.toBeInTheDocument()
+  })
+})
