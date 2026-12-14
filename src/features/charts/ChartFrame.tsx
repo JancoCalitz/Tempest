@@ -8,7 +8,7 @@ export interface LegendItem {
   label: string
   color: string
   /** Line style is part of the identity, so series never differ by colour alone. */
-  style: 'solid' | 'dashed' | 'bar'
+  style: 'solid' | 'dashed' | 'dotted' | 'bar'
 }
 
 interface ChartFrameProps {
