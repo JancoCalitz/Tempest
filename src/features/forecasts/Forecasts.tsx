@@ -35,6 +35,7 @@ import {
 } from '../charts/forecastCharts'
 import { CompareView } from '../compare/Compare'
 import { ModelSignals } from '../alerts/ModelSignals'
+import { HailRisk } from '../hail/HailRisk'
 import { OfficialWarnings } from '../alerts/OfficialWarnings'
 import { SaveToggle } from '../places/SaveToggle'
 import { placeLabel, placeSubtitle } from '../search/place'
@@ -142,6 +143,13 @@ function ForecastPage({ forecast }: { forecast: Forecast }) {
           Model signals <span className={styles.blockQualifier}>not warnings</span>
         </h3>
         <ModelSignals forecast={forecast} now={now} />
+      </section>
+
+      <section aria-labelledby="hail-heading" className={styles.block}>
+        <h3 id="hail-heading" className={styles.blockTitle}>
+          Hail risk <span className={styles.blockQualifier}>model-derived index</span>
+        </h3>
+        <HailRisk lat={selected?.lat ?? forecast.gridLat} lon={selected?.lon ?? forecast.gridLon} timeZone={forecast.timezone} now={now} />
       </section>
 
       <NowDetails forecast={forecast} now={now} />

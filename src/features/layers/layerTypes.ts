@@ -18,7 +18,8 @@ export const DATA_KIND_LABEL: Record<DataKind, string> = {
 
 
 /** How a value is converted and formatted for the user's units. */
-export type Quantity = 'temperature' | 'precipitation' | 'precipitationRate' | 'percent'
+/** 'index' is a unitless index such as the hail parameter. */
+export type Quantity = 'temperature' | 'precipitation' | 'precipitationRate' | 'percent' | 'index'
 
 /**
  * One band of a stepped colour scale, in the provider's units (°C, mm, %).
@@ -51,6 +52,8 @@ export interface GridLayer extends LayerBase {
   quantity: Quantity
   /** What a single value means, e.g. the accumulation period. */
   valueNote: string
+  /** What the value does not mean, for derived indices that are easy to over-read. */
+  caveat?: string
   scale: ScaleBand[]
   source: LayerSource
 }

@@ -23,6 +23,7 @@ export function formatEdge(quantity: Quantity, value: number, units: UnitPrefere
       return units.precipitation === 'in' ? String(Number(v.toPrecision(1))) : String(v)
     }
     case 'percent':
+    case 'index':
       return String(value)
   }
 }
@@ -37,16 +38,18 @@ export function quantityUnit(quantity: Quantity, units: UnitPreferences): string
       return `${UNIT_LABELS.precipitation[units.precipitation]}/h`
     case 'percent':
       return '%'
+    case 'index':
+      return ''
   }
 }
 
 /** Legend text for a band, e.g. "15 to 25 °C", "Below −35 °C", "35 °C and above". */
 export function bandLabel(band: ScaleBand, quantity: Quantity, units: UnitPreferences): string {
   const unit = quantityUnit(quantity, units)
-  const sep = unit === '%' ? '' : ' '
+  const suffix = unit === '' ? '' : unit === '%' ? unit : ` ${unit}`
   const edge = (v: number) => formatEdge(quantity, v, units).replace('-', '−')
-  if (band.min === null && band.max !== null) return `Below ${edge(band.max)}${sep}${unit}`
-  if (band.max === null && band.min !== null) return `${edge(band.min)}${sep}${unit} and above`
-  if (band.min !== null && band.max !== null) return `${edge(band.min)} to ${edge(band.max)}${sep}${unit}`
+  if (band.min === null && band.max !== null) return `Below ${edge(band.max)}${suffix}`
+  if (band.max === null && band.min !== null) return `${edge(band.min)}${suffix} and above`
+  if (band.min !== null && band.max !== null) return `${edge(band.min)} to ${edge(band.max)}${suffix}`
   return 'Any value'
 }

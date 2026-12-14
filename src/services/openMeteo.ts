@@ -6,10 +6,12 @@ import type {
   GridCell,
   GridField,
   GridVariable,
+  HailForecast,
   HourlyPoint,
   Place,
 } from '../types/weather'
 import { clampLat, normalizeLon } from '../utils/geo'
+import { HAIL_HOURLY_VARIABLES, HAIL_LEVELS, hailEstimate, type HailEstimate, type HailInputs } from '../utils/hail'
 import { abortError, withTimeout } from './http'
 
 // Adapter for the Open-Meteo forecast and geocoding APIs (no key required).
@@ -136,12 +138,14 @@ export class TtlCache<T> {
 const forecastCache = new TtlCache<Forecast>(FORECAST_TTL_MS)
 const searchCache = new TtlCache<Place[]>(SEARCH_TTL_MS)
 const gridCache = new TtlCache<GridField>(FORECAST_TTL_MS)
+const hailCache = new TtlCache<HailForecast>(FORECAST_TTL_MS)
 
 /** Test helper: forget cached responses. */
 export function clearOpenMeteoCache() {
   forecastCache.clear()
   searchCache.clear()
   gridCache.clear()
+  hailCache.clear()
   modelCache.clear()
   runCache.clear()
 }
@@ -476,12 +480,13 @@ export const GRID_SNAP = 3
 /** Hourly valid times requested, from the current hour. */
 export const GRID_HOURS = 48
 
-const GRID_VARS: Record<GridVariable, string> = {
+type BasicGridVariable = Exclude<GridVariable, 'hail'>
+const GRID_VARS: Record<BasicGridVariable, string> = {
   temperature: 'temperature_2m',
   precipitation: 'precipitation',
   cloudCover: 'cloud_cover',
 }
-const GRID_VARIABLES = Object.keys(GRID_VARS) as GridVariable[]
+const GRID_VARIABLES = Object.keys(GRID_VARS) as BasicGridVariable[]
 
 /** Grid centre for a point: snapped, and kept far enough from the poles for a full grid. */
 export function gridCentre(lat: number, lon: number): { lat: number; lon: number } {
@@ -516,47 +521,51 @@ export function gridCells(centre: { lat: number; lon: number }): GridCell[] {
   return cells
 }
 
-export function gridUrl(cells: GridCell[]): string {
-  const params = new URLSearchParams({
+function gridParams(cells: GridCell[], hourly: readonly string[]): URLSearchParams {
+  return new URLSearchParams({
     latitude: cells.map((c) => c.lat.toFixed(2)).join(','),
     longitude: cells.map((c) => c.lon.toFixed(2)).join(','),
-    hourly: GRID_VARIABLES.map((v) => GRID_VARS[v]).join(','),
+    hourly: hourly.join(','),
     forecast_hours: String(GRID_HOURS),
     // Nearest model cell, not the default land preference: an even field near coasts.
     cell_selection: 'nearest',
     timezone: 'GMT',
     timeformat: 'unixtime',
   })
+}
+
+export function gridUrl(cells: GridCell[]): string {
+  return `${FORECAST_URL}?${gridParams(cells, GRID_VARIABLES.map((v) => GRID_VARS[v]))}`
+}
+
+/** The hail-index grid: the same cells, with the variables SHIP needs. */
+export function hailGridUrl(cells: GridCell[]): string {
+  const params = gridParams(cells, HAIL_HOURLY_VARIABLES)
+  params.set('wind_speed_unit', 'ms')
   return `${FORECAST_URL}?${params}`
 }
 
-export function parseGrid(
-  body: unknown,
-  centre: { lat: number; lon: number },
-  cells: GridCell[],
-  retrievedAt: Date,
-): GridField {
+/** Validated grid response: one item per cell (null when unusable) and the shared times. */
+function gridItems(body: unknown, cells: GridCell[]): { items: (Json | null)[]; times: Date[] } {
   // One location comes back as an object, several as an array.
-  const items = Array.isArray(body) ? body : [body]
-  if (items.length !== cells.length) invalid(`expected ${cells.length} grid points, got ${items.length}`)
-
-  const first = items[0]
+  const raw = Array.isArray(body) ? body : [body]
+  if (raw.length !== cells.length) invalid(`expected ${cells.length} grid points, got ${raw.length}`)
+  const first = raw[0]
   const hourly0 = isObject(first) && isObject(first.hourly) ? first.hourly : invalid('missing hourly block')
   const rawTimes = Array.isArray(hourly0.time) ? hourly0.time : invalid('missing hourly time')
   const times = rawTimes.map((t) => unixDate(t) ?? invalid('bad hourly time'))
+  // A point without an hourly block stays null (missing), never zero.
+  const items = raw.map((item) => (isObject(item) && isObject(item.hourly) ? item : null))
+  return { items, times }
+}
 
-  const values = {} as GridField['values']
-  for (const v of GRID_VARIABLES) values[v] = times.map(() => new Array<number | null>(cells.length).fill(null))
-
-  items.forEach((item, cell) => {
-    // A point without an hourly block stays null (missing), never zero.
-    if (!isObject(item) || !isObject(item.hourly)) return
-    for (const v of GRID_VARIABLES) {
-      const col = column(item.hourly, GRID_VARS[v], times.length)
-      for (let t = 0; t < times.length; t++) values[v][t][cell] = num(col[t])
-    }
-  })
-
+function gridField(
+  centre: { lat: number; lon: number },
+  cells: GridCell[],
+  times: Date[],
+  values: GridField['values'],
+  retrievedAt: Date,
+): GridField {
   const r = GRID_SPACING / 2
   const half = ((GRID_SIZE - 1) / 2) * GRID_SPACING + r
   return {
@@ -575,6 +584,47 @@ export function parseGrid(
   }
 }
 
+const emptyGrid = (times: Date[], cells: GridCell[]) =>
+  times.map(() => new Array<number | null>(cells.length).fill(null))
+
+export function parseGrid(
+  body: unknown,
+  centre: { lat: number; lon: number },
+  cells: GridCell[],
+  retrievedAt: Date,
+): GridField {
+  const { items, times } = gridItems(body, cells)
+  const values: GridField['values'] = {}
+  for (const v of GRID_VARIABLES) {
+    const grid = emptyGrid(times, cells)
+    items.forEach((item, cell) => {
+      if (!item) return
+      const col = column(item.hourly as Json, GRID_VARS[v], times.length)
+      for (let t = 0; t < times.length; t++) grid[t][cell] = num(col[t])
+    })
+    values[v] = grid
+  }
+  return gridField(centre, cells, times, values, retrievedAt)
+}
+
+/** SHIP per hour and cell; null where any ingredient was missing. */
+export function parseHailGrid(
+  body: unknown,
+  centre: { lat: number; lon: number },
+  cells: GridCell[],
+  retrievedAt: Date,
+): GridField {
+  const { items, times } = gridItems(body, cells)
+  const grid = emptyGrid(times, cells)
+  items.forEach((item, cell) => {
+    if (!item) return
+    hailSeries(item, times.length).forEach((e, t) => {
+      grid[t][cell] = e ? e.ship : null
+    })
+  })
+  return gridField(centre, cells, times, { hail: grid }, retrievedAt)
+}
+
 /** Regional forecast grid around a point (snapped; see GRID_SNAP). Cached for 10 minutes. */
 export async function fetchGrid(lat: number, lon: number, signal?: AbortSignal): Promise<GridField> {
   const centre = gridCentre(lat, lon)
@@ -587,6 +637,96 @@ export async function fetchGrid(lat: number, lon: number, signal?: AbortSignal):
   const field = parseGrid(body, centre, cells, new Date())
   gridCache.set(key, field)
   return field
+}
+
+/**
+ * Hail-index grid around a point, on the same cells as fetchGrid. Costs about
+ * 2.2 Open-Meteo calls per cell (22 variables), so it is loaded only while the
+ * hail layer is on. Cached for 10 minutes.
+ */
+export async function fetchHailGrid(lat: number, lon: number, signal?: AbortSignal): Promise<GridField> {
+  const centre = gridCentre(lat, lon)
+  const key = `hail:${centre.lat},${centre.lon}`
+  const cached = gridCache.get(key)
+  if (cached) return cached
+
+  const cells = gridCells(centre)
+  const body = await getJson(hailGridUrl(cells), signal)
+  const field = parseHailGrid(body, centre, cells, new Date())
+  gridCache.set(key, field)
+  return field
+}
+
+// -------------------------------------------------------------------- hail
+
+/** Hours of hail index shown for a place. */
+export const HAIL_HOURS = 72
+
+/** Builds each hour's SHIP inputs from one location's response and computes the estimate. */
+export function hailSeries(item: Json, length: number): (HailEstimate | null)[] {
+  const hourly = isObject(item.hourly) ? item.hourly : {}
+  const col = (name: string) => column(hourly, name, length)
+  const cols = Object.fromEntries(HAIL_HOURLY_VARIABLES.map((v) => [v, col(v)]))
+  const at = (name: string, i: number) => num(cols[name]?.[i] ?? null)
+  const elevation = num(item.elevation)
+  return Array.from({ length }, (_, i) => {
+    const levels = Object.fromEntries(
+      HAIL_LEVELS.map((p) => [
+        p,
+        {
+          temperature: at(`temperature_${p}hPa`, i),
+          dewPoint: at(`dew_point_${p}hPa`, i),
+          height: at(`geopotential_height_${p}hPa`, i),
+          speed: at(`wind_speed_${p}hPa`, i),
+          direction: at(`wind_direction_${p}hPa`, i),
+        },
+      ]),
+    ) as HailInputs['levels']
+    return hailEstimate({
+      elevation,
+      cape: at('cape', i),
+      freezingLevel: at('freezing_level_height', i),
+      surfacePressure: at('surface_pressure', i),
+      dewPoint2m: at('dew_point_2m', i),
+      wind10m: { speed: at('wind_speed_10m', i), direction: at('wind_direction_10m', i) },
+      levels,
+    })
+  })
+}
+
+export function hailUrl(lat: number, lon: number): string {
+  const params = new URLSearchParams({
+    latitude: lat.toFixed(4),
+    longitude: lon.toFixed(4),
+    hourly: HAIL_HOURLY_VARIABLES.join(','),
+    forecast_hours: String(HAIL_HOURS),
+    wind_speed_unit: 'ms',
+    timezone: 'GMT',
+    timeformat: 'unixtime',
+  })
+  return `${FORECAST_URL}?${params}`
+}
+
+export function parseHail(body: unknown, retrievedAt: Date): HailForecast {
+  if (!isObject(body)) invalid('hail body is not an object')
+  const hourly = isObject(body.hourly) ? body.hourly : invalid('missing hourly block')
+  const rawTimes = Array.isArray(hourly.time) ? hourly.time : invalid('missing hourly time')
+  const times = rawTimes.map((t) => unixDate(t) ?? invalid('bad hourly time'))
+  return {
+    times,
+    estimates: hailSeries(body, times.length),
+    source: { provider: 'Open-Meteo', url: OPEN_METEO_SITE, retrievedAt },
+  }
+}
+
+/** Hourly hail index for a place, the next 72 hours. Cached for 10 minutes. */
+export async function fetchHail(lat: number, lon: number, signal?: AbortSignal): Promise<HailForecast> {
+  const key = forecastKey(lat, lon)
+  const cached = hailCache.get(key)
+  if (cached) return cached
+  const forecast = parseHail(await getJson(hailUrl(lat, lon), signal), new Date())
+  hailCache.set(key, forecast)
+  return forecast
 }
 
 // ------------------------------------------------------------------ models

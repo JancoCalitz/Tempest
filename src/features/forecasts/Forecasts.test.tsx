@@ -5,13 +5,17 @@ import { ForecastProvider } from '../../app/forecast'
 import { SavedPlacesProvider } from '../../app/savedPlaces'
 import { SelectionProvider } from '../../app/selection'
 import { useSelection } from '../../app/selectionContext'
-import type { Forecast } from '../../types/weather'
+import type { Forecast, HailForecast } from '../../types/weather'
 import { SYNTHETIC_START, syntheticForecast } from '../../test/fixtures'
 
-const api = vi.hoisted(() => ({ fetchForecast: vi.fn<() => Promise<Forecast>>() }))
+const api = vi.hoisted(() => ({
+  fetchForecast: vi.fn<() => Promise<Forecast>>(),
+  fetchHail: vi.fn<() => Promise<HailForecast>>(),
+}))
 vi.mock('../../services/openMeteo', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../services/openMeteo')>()),
   fetchForecast: api.fetchForecast,
+  fetchHail: api.fetchHail,
 }))
 
 // jsdom has no layout engine for ECharts; the chart options are tested in forecastCharts.test.ts.
@@ -22,6 +26,17 @@ const { ForecastsWorkspace } = await import('./Forecasts')
 const START = SYNTHETIC_START
 const H = 3_600_000
 const synthetic = () => syntheticForecast()
+
+/** 72 hours of hail index: low, with one favourable hour the next afternoon. */
+function hail(): HailForecast {
+  const times = Array.from({ length: 72 }, (_, i) => new Date(START + i * H))
+  const at = (ship: number) => ({ ship, cape: 1800, mixingRatio: 12, lapseRate: 7.1, temp500: -12, shear: 18, freezingLevel: 3900 })
+  return {
+    times,
+    estimates: times.map((_, i) => (i === 38 ? at(1.6) : i === 70 ? null : at(0.2))),
+    source: { provider: 'Open-Meteo', url: 'https://open-meteo.com/', retrievedAt: new Date(START) },
+  }
+}
 
 function Pick() {
   const { select } = useSelection()
@@ -47,6 +62,8 @@ function setup() {
 
 beforeEach(() => {
   api.fetchForecast.mockReset()
+  api.fetchHail.mockReset()
+  api.fetchHail.mockResolvedValue(hail())
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(START + 9.5 * H))
 })
@@ -79,7 +96,32 @@ describe('Forecasts page', () => {
     expect(within(signals).getByText(/These are not warnings/)).toBeInTheDocument()
     expect(within(signals).getByRole('heading', { name: 'Gale-force wind' })).toBeInTheDocument()
     expect(within(signals).getAllByText(/No hours meet this rule in the next 72 hours/)).toHaveLength(3)
-    expect(within(signals).getByText(/There is no hail indicator/)).toBeInTheDocument()
+    expect(within(signals).getByText(/The hail risk section below/)).toBeInTheDocument()
+  })
+
+  it('rates the hail environment by hour, in words as well as numbers', async () => {
+    api.fetchForecast.mockResolvedValue(synthetic())
+    setup()
+    await userEvent.click(screen.getByRole('button', { name: 'pick' }))
+    const hailRegion = await screen.findByRole('region', { name: /Hail risk model-derived index/ })
+    expect((await within(hailRegion).findAllByText('1.6')).length).toBe(2)
+    expect(within(hailRegion).getByText(/not a forecast that storms or hail will happen/)).toBeInTheDocument()
+    const days = within(hailRegion).getByRole('list', { name: 'Highest hail index per day' })
+    expect(within(days).getAllByText('Favourable')).toHaveLength(1)
+    expect(within(days).getAllByText('Not favourable').length).toBeGreaterThan(0)
+    // The missing hour is counted, not read as zero.
+    expect(within(hailRegion).getByText(/hours have no value because an ingredient was missing/)).toBeInTheDocument()
+    expect(within(hailRegion).getByText('Open-Meteo.com')).toBeInTheDocument()
+  })
+
+  it('offers a retry when the hail index fails', async () => {
+    api.fetchForecast.mockResolvedValue(synthetic())
+    api.fetchHail.mockRejectedValueOnce(new Error('down'))
+    setup()
+    await userEvent.click(screen.getByRole('button', { name: 'pick' }))
+    const hailRegion = await screen.findByRole('region', { name: /Hail risk model-derived index/ })
+    await userEvent.click(await within(hailRegion).findByRole('button', { name: 'Try again' }))
+    expect((await within(hailRegion).findAllByText('1.6')).length).toBe(2)
   })
 
   it('charts one hourly variable at a time, with a text alternative', async () => {
@@ -129,6 +171,7 @@ describe('Forecasts page', () => {
     expect(within(nearTerm).getAllByRole('row')).toHaveLength(7)
     expect(within(extended).getByText('Days 8–16: lower confidence')).toBeInTheDocument()
     expect(within(extended).getAllByRole('row')).toHaveLength(1 + 9)
-    expect(screen.getByRole('link', { name: 'Open-Meteo.com' })).toBeInTheDocument()
+    // Attribution with the forecast, and again with the hail index.
+    expect(screen.getAllByRole('link', { name: 'Open-Meteo.com' }).length).toBeGreaterThanOrEqual(2)
   })
 })

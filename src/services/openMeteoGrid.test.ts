@@ -95,8 +95,8 @@ describe('parseGrid', () => {
       '2026-12-14T10:00:00.000Z',
       '2026-12-14T11:00:00.000Z',
     ])
-    expect(field.values.temperature[2][7]).toBe(9)
-    expect(field.values.cloudCover[0][0]).toBe(50)
+    expect(field.values.temperature![2][7]).toBe(9)
+    expect(field.values.cloudCover![0][0]).toBe(50)
     expect(field.bounds).toEqual({ west: -5.5, east: 5.5, south: -5.5, north: 5.5 })
   })
 
@@ -105,9 +105,9 @@ describe('parseGrid', () => {
     body[3].hourly.temperature_2m[1] = null as unknown as number
     delete (body[4] as { hourly?: unknown }).hourly
     const field = parseGrid(body, centre, cells, new Date())
-    expect(field.values.temperature[1][3]).toBeNull()
-    expect(field.values.precipitation[0][4]).toBeNull()
-    expect(field.values.precipitation[0][5]).toBe(0)
+    expect(field.values.temperature![1][3]).toBeNull()
+    expect(field.values.precipitation![0][4]).toBeNull()
+    expect(field.values.precipitation![0][5]).toBe(0)
   })
 
   it('rejects a response with the wrong number of points', () => {
