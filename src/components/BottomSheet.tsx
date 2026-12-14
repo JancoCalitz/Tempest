@@ -1,25 +1,48 @@
-import { useId, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import styles from './BottomSheet.module.css'
+
+export type SheetSnap = 'peek' | 'half' | 'full'
+
+const ORDER: SheetSnap[] = ['peek', 'half', 'full']
 
 interface BottomSheetProps {
   title: string
   summary?: ReactNode
   children: ReactNode
+  /** When this changes to a new non-null value, a peeking sheet opens to half height. */
+  revealKey?: string | null
 }
 
-/** Drag distance (px) that commits an expand/collapse gesture. */
+/** Drag distance (px) that commits a snap change. */
 const DRAG_THRESHOLD = 32
 
+const HANDLE_LABEL: Record<SheetSnap, string> = {
+  peek: 'Show details',
+  half: 'Show all details',
+  full: 'Collapse details',
+}
+
 /**
- * Mobile detail surface. Collapsed it shows a peek of the title so the globe
- * stays usable; tap or drag the handle to expand.
+ * Mobile detail surface with three heights: a peek of the title so the globe
+ * stays usable, half height with the globe still visible, and full height.
+ * Tap the handle to step through them, drag to move one step, Escape to peek.
  */
-export function BottomSheet({ title, summary, children }: BottomSheetProps) {
-  const [expanded, setExpanded] = useState(false)
+export function BottomSheet({ title, summary, children, revealKey = null }: BottomSheetProps) {
+  const [snap, setSnap] = useState<SheetSnap>('peek')
   const [dragOffset, setDragOffset] = useState(0)
+  const [lastReveal, setLastReveal] = useState(revealKey)
   const startY = useRef<number | null>(null)
   const dragged = useRef(false)
   const bodyId = useId()
+
+  // A new selection brings its details into view (state adjusted during render, no effect).
+  if (revealKey !== lastReveal) {
+    setLastReveal(revealKey)
+    if (revealKey !== null && snap === 'peek') setSnap('half')
+  }
+
+  const step = (direction: 1 | -1) =>
+    setSnap((s) => ORDER[Math.max(0, Math.min(ORDER.length - 1, ORDER.indexOf(s) + direction))])
 
   const onPointerDown = (e: PointerEvent<HTMLButtonElement>) => {
     startY.current = e.clientY
@@ -31,8 +54,10 @@ export function BottomSheet({ title, summary, children }: BottomSheetProps) {
     if (startY.current === null) return
     const dy = e.clientY - startY.current
     if (Math.abs(dy) > 4) dragged.current = true
-    // Only follow the finger in the direction that makes sense.
-    setDragOffset(expanded ? Math.max(0, dy) : Math.min(0, dy))
+    // Follow the finger only where there is somewhere to go.
+    const min = snap === 'full' ? 0 : -Infinity
+    const max = snap === 'peek' ? 0 : Infinity
+    setDragOffset(Math.max(min, Math.min(max, dy)))
   }
 
   const onPointerUp = (e: PointerEvent<HTMLButtonElement>) => {
@@ -40,31 +65,39 @@ export function BottomSheet({ title, summary, children }: BottomSheetProps) {
     const dy = e.clientY - startY.current
     startY.current = null
     setDragOffset(0)
-    if (dy < -DRAG_THRESHOLD) setExpanded(true)
-    else if (dy > DRAG_THRESHOLD) setExpanded(false)
+    if (dy < -DRAG_THRESHOLD) step(1)
+    else if (dy > DRAG_THRESHOLD) step(-1)
   }
 
   const onClick = () => {
-    // A drag already decided the state; a plain tap toggles.
+    // A drag already decided the state; a plain tap steps up, and from full back to peek.
     if (dragged.current) {
       dragged.current = false
       return
     }
-    setExpanded((x) => !x)
+    setSnap((s) => (s === 'full' ? 'peek' : ORDER[ORDER.indexOf(s) + 1]))
+  }
+
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    if (e.key === 'Escape' && snap !== 'peek') {
+      e.stopPropagation()
+      setSnap('peek')
+    }
   }
 
   return (
     <section
       className={styles.sheet}
-      data-expanded={expanded}
+      data-snap={snap}
       data-dragging={dragOffset !== 0}
       style={dragOffset ? { translate: `0 ${dragOffset}px` } : undefined}
       aria-label={title}
+      onKeyDown={onKeyDown}
     >
       <button
         type="button"
         className={styles.handle}
-        aria-expanded={expanded}
+        aria-expanded={snap !== 'peek'}
         aria-controls={bodyId}
         onClick={onClick}
         onPointerDown={onPointerDown}
@@ -80,9 +113,9 @@ export function BottomSheet({ title, summary, children }: BottomSheetProps) {
           <h2 className={styles.title}>{title}</h2>
           {summary && <span className={styles.summary}>{summary}</span>}
         </span>
-        <span className="visually-hidden">{expanded ? 'Collapse details' : 'Expand details'}</span>
+        <span className="visually-hidden">{HANDLE_LABEL[snap]}</span>
       </button>
-      <div id={bodyId} className={styles.body} inert={!expanded}>
+      <div id={bodyId} className={styles.body} inert={snap === 'peek'}>
         {children}
       </div>
     </section>

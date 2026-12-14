@@ -29,7 +29,7 @@ export function CompareView() {
 
   if (places.length < 2) {
     return (
-      <WorkspaceMessage>
+      <WorkspaceMessage belowControls>
         <EmptyState title="Save two places to compare">
           <p>
             Select a location and choose “Save place”, on Explore or here under “This place”. With two or

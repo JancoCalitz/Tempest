@@ -32,6 +32,10 @@
     padding-bottom: calc(var(--sheet-peek) + var(--timeline-h) + var(--space-6));
   }
 
+  .wrap[data-below-controls] {
+    padding-top: var(--space-6);
+  }
+
   .figure {
     width: min(64vw, 18rem);
   }
