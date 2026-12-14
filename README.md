@@ -8,7 +8,9 @@ It is a personal, non-commercial project under active development. See [TEMPEST_
 
 ## Stack
 
-React · TypeScript · Vite · CSS Modules · CesiumJS · Vitest · oxlint. Open-Meteo (weather data) is added in a later phase.
+React · TypeScript · Vite · CSS Modules · CesiumJS · Apache ECharts · Vitest · oxlint. Weather data and place search come from Open-Meteo.
+
+ECharts is loaded only when a chart is first shown (a separate ~190 KB gzipped chunk), and only the line and bar charts are bundled.
 
 ## Getting started
 
@@ -63,6 +65,14 @@ If a token is ever exposed beyond that, revoke it in the dashboard and create a 
 | Home or `0` | Reset the view |
 
 The day/night shading follows the current UTC time. CesiumJS is about 1 MB gzipped and is loaded after the interface appears.
+
+On phones the details open as a sheet over the globe. Tap or drag its handle to move between a peek, half height and full height; Escape returns it to the peek. Selecting a place opens the sheet to half height, with the globe still visible above it.
+
+## Forecasts, saved places and comparisons
+
+- **Forecasts → This place** shows the current hour in detail (including dew point, visibility and UV), hourly charts for the next 7 days and daily charts for the 16-day outlook. Pick one variable at a time; charts never use two y-axes. Each chart has a written summary for screen readers, and the full tables are available under "Table". Days 8–16 are shaded as lower confidence.
+- **Save place** (on Explore or Forecasts) keeps a place in this browser's localStorage, up to 12. Nothing is synced or sent anywhere. Saved places appear in the Explore panel and as grey markers on the globe.
+- **Forecasts → Compare saved places** charts up to three saved places side by side for the next 7 days: daily high, low, precipitation, chance of precipitation or gusts. The limit is three because their colours must stay distinguishable from one another, including for colour-blind readers. Each place also has its own line style and an end label. Days are each place's own local calendar days.
 
 ## Forecast layers and the timeline
 
