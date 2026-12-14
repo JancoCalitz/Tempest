@@ -7,10 +7,11 @@ import { useHashRoute } from './app/useHashRoute'
 import { useLayout } from './app/useLayout'
 import { AppShell } from './components/AppShell'
 import { DetailPanel } from './components/DetailPanel'
-import { TimelineBar } from './components/TimelineBar'
+import { TimelineBar } from './features/timeline/TimelineBar'
 import { ExplorePanel, ExploreSummary, ExploreWorkspace } from './features/explore/Explore'
 import { ForecastsWorkspace } from './features/forecasts/Forecasts'
 import { InsightsWorkspace, LabWorkspace } from './features/placeholders'
+import { LayersProvider } from './features/layers/LayersProvider'
 import { RadarPanel, RadarWorkspace } from './features/radar/Radar'
 
 interface SectionConfig {
@@ -42,7 +43,9 @@ export default function App() {
     <UnitsProvider>
       <SelectionProvider>
         <ForecastProvider>
-          <Tempest />
+          <LayersProvider>
+            <Tempest />
+          </LayersProvider>
         </ForecastProvider>
       </SelectionProvider>
     </UnitsProvider>
