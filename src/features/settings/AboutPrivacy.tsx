@@ -10,7 +10,8 @@ export function AboutPrivacy() {
         <a href="https://open-meteo.com/en/terms" target="_blank" rel="noreferrer">
           Open-Meteo
         </a>
-        , and to the national weather service that covers it (US, Canada or Germany) for warnings. Globe imagery comes
+        , and to the national weather service that covers it (US, Canada or Germany) for warnings. South African
+        warnings come from a copy of the SAWS feed published with Tempest, so no coordinates are sent for them. Globe imagery comes
         from Cesium ion, or from a low-resolution map bundled with the app when ion is unavailable. The rain-now and
         satellite layers load map tiles from{' '}
         <a href="https://librewxr.net/" target="_blank" rel="noreferrer">
