@@ -20,6 +20,7 @@ export function LayerKey() {
       </summary>
       <div className={styles.body}>
         <Legend layer={active} compact />
+        <p className={styles.note}>{grid.field.spacing}° grid, blended between points</p>
       </div>
     </details>
   )

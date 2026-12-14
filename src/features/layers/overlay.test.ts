@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { GridField } from '../../types/weather'
 import { NO_DATA_COLOR, gridLayer } from './layerCatalog'
 import { buildOverlay, sampleAt } from './overlay'
+import { PIXELS_PER_DEGREE } from './raster'
 
 const valueAt = (...args: Parameters<typeof sampleAt>) => sampleAt(...args)?.value ?? null
 
@@ -38,15 +39,28 @@ const temperature = gridLayer('temperature')!
 const precipitation = gridLayer('precipitation')!
 
 describe('buildOverlay', () => {
-  it('colours each cell by its band at the chosen time', () => {
+  it('renders the chosen time as an image over the grid bounds', () => {
     const o = buildOverlay(temperature, field, 0, 0.7)
-    expect(o.colors).toEqual(['#f18a59', NO_DATA_COLOR, '#1b64be'])
     expect(o.opacity).toBe(0.7)
-    expect(buildOverlay(temperature, field, 1, 1).colors[1]).toBe('#f18a59')
+    expect(o.bounds).toEqual(field.bounds)
+    // Across the antimeridian: 3° wide, 1° tall.
+    expect(o.raster.width).toBe(3 * PIXELS_PER_DEGREE)
+    expect(o.raster.height).toBe(PIXELS_PER_DEGREE)
   })
 
-  it('leaves dry cells unfilled but marks missing ones', () => {
-    expect(buildOverlay(precipitation, field, 0, 1).colors).toEqual([null, '#b6d5f8', NO_DATA_COLOR])
+  it('changes with the valid time', () => {
+    const a = buildOverlay(temperature, field, 0, 1).raster.data
+    const b = buildOverlay(temperature, field, 1, 1).raster.data
+    expect(a).not.toEqual(b)
+  })
+
+  it('shows missing values as no data', () => {
+    const { data, width } = buildOverlay(precipitation, field, 0, 1).raster
+    const k = (Math.floor(PIXELS_PER_DEGREE / 2) * width + Math.floor(2.5 * PIXELS_PER_DEGREE)) * 4
+    expect(Array.from(data.slice(k, k + 4))).toEqual([
+      ...[1, 3, 5].map((i) => parseInt(NO_DATA_COLOR.slice(i, i + 2), 16)),
+      255,
+    ])
   })
 })
 

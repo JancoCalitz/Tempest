@@ -5,12 +5,14 @@ import {
   Cartesian3,
   Cartographic,
   CesiumWidget,
+  EllipsoidSurfaceAppearance,
   Color,
   ColorGeometryInstanceAttribute,
   GeometryInstance,
   ImageryLayer,
   Ion,
   JulianDate,
+  Material,
   Math as CesiumMath,
   PerInstanceColorAppearance,
   PointPrimitiveCollection,
@@ -59,43 +61,69 @@ const INK = Color.fromCssColorString('#0a0d12')
 const SAVED = Color.fromCssColorString('#a4aebb')
 const COVERAGE_LINE = Color.fromCssColorString('#a9b4c2').withAlpha(0.9)
 
-/** Overlay cells float just above the ellipsoid so they never z-fight with imagery. */
+/** The overlay floats just above the ellipsoid so they never z-fight with imagery. */
 const OVERLAY_HEIGHT = 1_000
 /** Markers sit above the overlay so a filled cell never hides them; the selection on top. */
 const MARKER_HEIGHT = 2_500
 const SAVED_HEIGHT = 2_000
 
-function overlayPrimitives(overlay: GlobeOverlay): { fill: Primitive; outline: Primitive } {
-  const instances = overlay.cells.flatMap((c, i) => {
-    const css = overlay.colors[i]
-    if (!css) return []
-    return [
-      new GeometryInstance({
-        geometry: new RectangleGeometry({
-          // Contiguous cells: hairline gaps alias into stray lines when zoomed out.
-          rectangle: Rectangle.fromDegrees(c.west, c.south, c.east, c.north),
-          height: OVERLAY_HEIGHT,
-          vertexFormat: PerInstanceColorAppearance.FLAT_VERTEX_FORMAT,
-        }),
-        attributes: {
-          color: ColorGeometryInstanceAttribute.fromColor(Color.fromCssColorString(css).withAlpha(overlay.opacity)),
-        },
-      }),
-    ]
+function rasterCanvas(overlay: GlobeOverlay): HTMLCanvasElement {
+  const { width, height, data } = overlay.raster
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  canvas.getContext('2d')?.putImageData(new ImageData(new Uint8ClampedArray(data), width, height), 0, 0)
+  return canvas
+}
+
+/**
+ * The layer image as a material. Not Material.fromType('Image'): its extra
+ * uniforms make Cesium test `instanceof OffscreenCanvas`, which throws where
+ * OffscreenCanvas doesn't exist (Safari before 16.4). One image uniform only.
+ */
+function rasterMaterial(image: HTMLCanvasElement): Material {
+  return new Material({
+    fabric: {
+      uniforms: { image },
+      source: `czm_material czm_getMaterial(czm_materialInput materialInput) {
+  czm_material material = czm_getDefaultMaterial(materialInput);
+  vec4 colour = texture(image, materialInput.st);
+  material.diffuse = colour.rgb;
+  material.alpha = colour.a;
+  return material;
+}`,
+    },
+    translucent: true,
   })
+}
+
+function overlayRectangle({ west, south, east, north }: GlobeOverlay['bounds']): Rectangle {
+  return Rectangle.fromDegrees(west, south, east, north)
+}
+
+function overlayPrimitives(overlay: GlobeOverlay): { fill: Primitive; outline: Primitive } {
+  const rectangle = overlayRectangle(overlay.bounds)
+  // One textured rectangle: the smoothed image, north edge up.
   const fill = new Primitive({
-    geometryInstances: instances,
-    appearance: new PerInstanceColorAppearance({ flat: true, translucent: true }),
+    geometryInstances: new GeometryInstance({
+      geometry: new RectangleGeometry({
+        rectangle,
+        height: OVERLAY_HEIGHT,
+        vertexFormat: EllipsoidSurfaceAppearance.VERTEX_FORMAT,
+      }),
+    }),
+    appearance: new EllipsoidSurfaceAppearance({
+      flat: true,
+      translucent: true,
+      aboveGround: true,
+      material: rasterMaterial(rasterCanvas(overlay)),
+    }),
     // Synchronous: a timeline step must show the new hour immediately.
     asynchronous: false,
   })
-  const { west, south, east, north } = overlay.bounds
   const outline = new Primitive({
     geometryInstances: new GeometryInstance({
-      geometry: new RectangleOutlineGeometry({
-        rectangle: Rectangle.fromDegrees(west, south, east, north),
-        height: OVERLAY_HEIGHT,
-      }),
+      geometry: new RectangleOutlineGeometry({ rectangle, height: OVERLAY_HEIGHT }),
       attributes: { color: ColorGeometryInstanceAttribute.fromColor(COVERAGE_LINE) },
     }),
     appearance: new PerInstanceColorAppearance({ flat: true, translucent: true }),
@@ -244,20 +272,34 @@ export default function CesiumGlobe({ onImageryStatus, selected, onSelect, overl
   }, [quality])
 
   // Redraw the layer whenever its data, valid time or opacity changes.
+  const overlayBoundsRef = useRef<string>('')
   useEffect(() => {
     const widget = widgetRef.current
     if (!widget) return
     const { primitives } = widget.scene
-    for (const p of overlayRef.current) primitives.remove(p)
-    overlayRef.current = []
-    if (overlay) {
-      const { fill, outline } = overlayPrimitives(overlay)
-      // Index 0: beneath the marker collection.
-      primitives.add(fill, 0)
-      primitives.add(outline, 1)
-      overlayRef.current = [fill, outline]
+    const bounds = overlay ? JSON.stringify(overlay.bounds) : ''
+    const [fill] = overlayRef.current
+    if (overlay && fill && bounds === overlayBoundsRef.current) {
+      // Same area, new hour: swap the image in place so the layer never blinks out.
+      ;(fill.appearance.material as Material).uniforms.image = rasterCanvas(overlay)
+    } else {
+      for (const p of overlayRef.current) primitives.remove(p)
+      overlayRef.current = []
+      if (overlay) {
+        const built = overlayPrimitives(overlay)
+        // Index 0: beneath the marker collection.
+        primitives.add(built.fill, 0)
+        primitives.add(built.outline, 1)
+        overlayRef.current = [built.fill, built.outline]
+      }
     }
+    overlayBoundsRef.current = bounds
     widget.scene.requestRender()
+    // The texture uploads on the first render; draw once more to show it.
+    const frame = requestAnimationFrame(() => {
+      if (!widget.isDestroyed()) widget.scene.requestRender()
+    })
+    return () => cancelAnimationFrame(frame)
   }, [overlay])
 
   useEffect(() => {
