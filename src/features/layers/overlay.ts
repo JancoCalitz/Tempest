@@ -1,13 +1,11 @@
 import type { GeoBounds, GridCell, GridField } from '../../types/weather'
-import { NO_DATA_COLOR } from './layerCatalog'
 import type { GridLayer } from './layerTypes'
-import { bandIndex } from './scale'
+import { renderRaster, type Raster } from './raster'
 
 /** What the globe draws for the active layer at one valid time. */
 export interface GlobeOverlay {
-  cells: GridCell[]
-  /** CSS colour per cell; null leaves the cell unfilled (a value, e.g. dry). */
-  colors: (string | null)[]
+  /** Smoothed image of the layer covering bounds, opacity already applied. */
+  raster: Raster
   opacity: number
   /** Coverage outline: nothing is drawn outside it. */
   bounds: GeoBounds
@@ -15,12 +13,7 @@ export interface GlobeOverlay {
 
 export function buildOverlay(layer: GridLayer, field: GridField, timeIndex: number, opacity: number): GlobeOverlay {
   const values = field.values[layer.variable][timeIndex] ?? []
-  const colors = field.cells.map((_, i) => {
-    const band = bandIndex(layer.scale, values[i] ?? null)
-    // Missing data gets its own fill so it can't pass for a low value.
-    return band < 0 ? NO_DATA_COLOR : layer.scale[band].color
-  })
-  return { cells: field.cells, colors, opacity, bounds: field.bounds }
+  return { raster: renderRaster(field, values, layer.scale, opacity), opacity, bounds: field.bounds }
 }
 
 export interface GridSample {

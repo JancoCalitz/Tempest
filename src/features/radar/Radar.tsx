@@ -179,8 +179,10 @@ function LayerDetails({ layer, field }: { layer: GridLayer; field: GridField }) 
       <Section heading="Coverage and source">
         <p className={styles.small}>
           A {span}° × {span}° box centred on {formatLatLon(field.centre, 0)}, outlined on the globe. Each
-          cell is the forecast for its centre point, sampled every {GRID_SPACING}° (about 110 km), so
-          local detail such as coastlines and mountains is smoothed. Nothing is drawn outside the box.
+          forecast is for one point, sampled every {GRID_SPACING}° (about 110 km), so local detail such
+          as coastlines and mountains is smoothed. Between grid points the globe blends the values
+          smoothly: those shapes are estimates, not detail the model provided. Nothing is drawn outside
+          the box.
         </p>
         <p className={styles.small}>
           Open-Meteo picks the best available weather model for each point and does not report the
