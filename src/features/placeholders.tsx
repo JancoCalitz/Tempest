@@ -4,20 +4,6 @@ import { WorkspaceMessage } from '../components/WorkspaceMessage'
 // Full-width sections that are not built yet. Each describes what will live
 // here in concrete terms, without pretending data exists.
 
-export function LabWorkspace() {
-  return (
-    <WorkspaceMessage>
-      <EmptyState title="No models compared">
-        <p>
-          Compare ECMWF IFS, NOAA GFS and DWD ICON forecasts for one place. Each series will carry its
-          model run time, valid time and grid resolution.
-        </p>
-        <p>Where models disagree, it is shown as disagreement, not as a probability.</p>
-      </EmptyState>
-    </WorkspaceMessage>
-  )
-}
-
 export function InsightsWorkspace() {
   return (
     <WorkspaceMessage>

@@ -3,7 +3,7 @@ import { MODELS } from '../../services/openMeteo'
 import type { ModelForecast, ModelId, ModelSeries } from '../../types/models'
 import { IMPERIAL, METRIC } from '../../utils/units'
 import { SERIES } from '../compare/compareCharts'
-import { buildModelComparison, type SelectedModel } from './modelCharts'
+import { buildModelComparison, niceBounds, spreadLabels, type SelectedModel } from './modelCharts'
 
 const START = Date.UTC(2026, 11, 14, 0)
 const HOURS = 72
@@ -88,5 +88,32 @@ describe('buildModelComparison', () => {
     const c = buildModelComparison('temperature', forecast(), pick('ecmwf', 'gfs'), METRIC, later)
     const x = c.option.xAxis as { data: string[] }
     expect(x.data).toHaveLength(HOURS - 5)
+  })
+})
+
+describe('label placement', () => {
+  it('rounds axis bounds to a step, from zero for amounts', () => {
+    expect(niceBounds([14.2, 31.4], false)).toEqual({ min: 10, max: 35 })
+    expect(niceBounds([0, 2.6], true)).toEqual({ min: 0, max: 3 })
+    expect(niceBounds([0, 0, 0], true)).toEqual({ min: 0, max: 1 })
+  })
+
+  it('pushes colliding end labels apart and leaves distant ones alone', () => {
+    // 10 px per unit: values 20 and 20.5 are 5 px apart, so each moves 4.5 px.
+    const [a, b, c, d] = spreadLabels([20, 20.5, null, 30], 10)
+    expect(b - a).toBeCloseTo(-9)
+    expect(c).toBe(0)
+    expect(d).toBe(0)
+    // Three identical values fan out to 14 px apart.
+    const three = spreadLabels([0, 0, 0], 10).sort((x, y) => x - y)
+    expect(three[1] - three[0]).toBeCloseTo(14)
+    expect(three[2] - three[1]).toBeCloseTo(14)
+  })
+
+  it('keeps end labels above the time axis', () => {
+    // All at zero on a 0–3 axis: the lowest label ends just above the axis line.
+    const offsets = spreadLabels([0, 0], 10, { min: 0, max: 3 }).sort((x, y) => x - y)
+    expect(Math.max(...offsets)).toBeLessThanOrEqual(-14 / 3 + 0.001)
+    expect(offsets[1] - offsets[0]).toBeCloseTo(14)
   })
 })
