@@ -1,0 +1,79 @@
+.layers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.layer {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--hit-min);
+}
+
+.layer + .layer {
+  border-top: 1px solid var(--line);
+}
+
+.layerName {
+  font-size: var(--text-sm);
+  color: var(--text-1);
+}
+
+.status {
+  font-size: var(--text-xs);
+  color: var(--text-3);
+}
+
+/* Switch built on a native checkbox so keyboard and form semantics come free. */
+.switch {
+  appearance: none;
+  position: relative;
+  width: 2rem;
+  height: 1.125rem;
+  margin: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--ink-0);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: var(--text-2);
+  transition: translate var(--dur-fast) var(--ease-out);
+}
+
+.switch:hover:not(:disabled) {
+  border-color: var(--text-3);
+}
+
+.switch:checked {
+  border-color: var(--signal);
+  background: var(--signal-wash);
+}
+
+.switch:checked::after {
+  translate: 0.875rem 0;
+  background: var(--signal);
+}
+
+.switch:disabled {
+  cursor: not-allowed;
+  border-color: var(--line);
+  background: transparent;
+}
+
+.switch:disabled::after {
+  background: var(--text-disabled);
+}

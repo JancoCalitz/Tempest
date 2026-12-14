@@ -1,0 +1,38 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+  height: 100%;
+  padding: var(--space-7) var(--space-5) calc(var(--timeline-h) + var(--space-7));
+  overflow-y: auto;
+}
+
+/* Left-aligned text block, centred as a unit. */
+.wrap > :last-child {
+  width: min(100%, 34ch);
+}
+
+.figure {
+  width: min(60vmin, 26rem);
+  color: var(--data-dim);
+}
+
+.figure svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+@media (max-width: 39.99rem) {
+  .wrap {
+    justify-content: flex-start;
+    padding-top: calc(var(--space-8) + var(--space-5));
+    padding-bottom: calc(var(--sheet-peek) + var(--timeline-h) + var(--space-6));
+  }
+
+  .figure {
+    width: min(64vw, 18rem);
+  }
+}
