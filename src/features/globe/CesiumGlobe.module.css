@@ -84,7 +84,9 @@
   background: var(--ink-1);
   font-size: var(--text-xs);
   color: var(--text-2);
-  white-space: nowrap;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--space-4));
+  text-align: center;
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--dur-fast) var(--ease-out);

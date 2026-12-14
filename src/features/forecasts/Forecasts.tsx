@@ -41,6 +41,7 @@ import { placeLabel, placeSubtitle } from '../search/place'
 import { SourceNote } from '../weather/SourceNote'
 import { WeatherStatus } from '../weather/WeatherStatus'
 import styles from './Forecasts.module.css'
+import { scrollRegion } from '../../components/scrollRegion'
 
 /** Units go in column headers; cells stay numeric. */
 function unitLabels(units: ReturnType<typeof useUnits>['units']) {
@@ -88,7 +89,7 @@ function PlaceForecast() {
     <WeatherStatus
       idle={
         <WorkspaceMessage belowControls>
-          <EmptyState title="Choose a location">
+          <EmptyState level={2} title="Choose a location">
             <p>
               Search for a place above, or select a point on the Explore globe, to see its hourly and
               16-day forecast in the location’s local time.
@@ -149,7 +150,7 @@ function ForecastPage({ forecast }: { forecast: Forecast }) {
         <DailySection forecast={forecast} />
         <details className={styles.tableToggle}>
           <summary>Table: {forecast.daily.length}-day outlook</summary>
-          <div className={styles.scroll}>
+          <div className={styles.scroll} {...scrollRegion('Daily outlook table')}>
             <DailyTable forecast={forecast} nearTerm={nearTerm} extended={extended} now={now} />
           </div>
         </details>
@@ -235,7 +236,7 @@ function HourlySection({ forecast, now }: { forecast: Forecast; now: Date }) {
       ))}
       <details className={styles.tableToggle}>
         <summary>Table: next {tableHours.length} hours</summary>
-        <div className={styles.scroll}>
+        <div className={styles.scroll} {...scrollRegion('Hourly forecast table')}>
           <HourlyTable forecast={forecast} hours={tableHours} now={now} />
         </div>
       </details>

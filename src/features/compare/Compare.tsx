@@ -22,6 +22,7 @@ import {
 } from './compareCharts'
 import { useForecasts } from './useForecasts'
 import styles from './Compare.module.css'
+import { scrollRegion } from '../../components/scrollRegion'
 
 /** Side-by-side daily forecasts for up to three saved places. */
 export function CompareView() {
@@ -141,7 +142,7 @@ function Comparison({ places }: { places: Place[] }) {
                 legend={comparison.legend}
                 height={240}
               />
-              <div className={styles.scroll}>
+              <div className={styles.scroll} {...scrollRegion(`${comparison.title} table`)}>
                 <table className={styles.table}>
                   <caption className="visually-hidden">{comparison.title}, by place and day</caption>
                   <thead>

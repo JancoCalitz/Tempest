@@ -12,6 +12,8 @@
     'top top top'
     'rail work panel';
   background: var(--ink-0);
+  /* Off-canvas drawers must not make the page scrollable sideways. */
+  overflow: clip;
 }
 
 .shell[data-layout='desktop'][data-panel='off'] {

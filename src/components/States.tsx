@@ -2,17 +2,22 @@ import type { ReactNode } from 'react'
 import { Button } from './Button'
 import styles from './States.module.css'
 
+/** Heading level for the state's title: 2 when it stands in for a whole page or workspace, else 3. */
+type Level = 2 | 3
+
 interface EmptyStateProps {
   title: string
+  level?: Level
   children?: ReactNode
   action?: ReactNode
 }
 
 /** Nothing to show yet — explain what will appear and how to get it. */
-export function EmptyState({ title, children, action }: EmptyStateProps) {
+export function EmptyState({ title, children, action, level = 3 }: EmptyStateProps) {
+  const Heading = `h${level}` as const
   return (
     <div className={styles.state}>
-      <h3 className={styles.title}>{title}</h3>
+      <Heading className={styles.title}>{title}</Heading>
       {children && <div className={styles.body}>{children}</div>}
       {action && <div className={styles.action}>{action}</div>}
     </div>
@@ -36,14 +41,16 @@ export function LoadingState({ label }: LoadingStateProps) {
 
 interface ErrorStateProps {
   title: string
+  level?: Level
   message: string
   onRetry?: () => void
 }
 
-export function ErrorState({ title, message, onRetry }: ErrorStateProps) {
+export function ErrorState({ title, message, onRetry, level = 3 }: ErrorStateProps) {
+  const Heading = `h${level}` as const
   return (
     <div className={`${styles.state} ${styles.error}`} role="alert">
-      <h3 className={styles.title}>{title}</h3>
+      <Heading className={styles.title}>{title}</Heading>
       <p className={styles.body}>{message}</p>
       {onRetry && (
         <div className={styles.action}>

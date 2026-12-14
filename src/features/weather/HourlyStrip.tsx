@@ -18,7 +18,8 @@ export function HourlyStrip({ forecast, hours = 24 }: { forecast: Forecast; hour
   }
 
   return (
-    <ol className={styles.strip} aria-label={`Next ${items.length} hours, local time`}>
+    // Focusable so keyboard users can scroll it with the arrow keys.
+    <ol className={styles.strip} tabIndex={0} aria-label={`Next ${items.length} hours, local time`}>
       {items.map((h, i) => {
         const label = i === 0 ? 'Now' : formatHour(h.time, forecast.timezone, units.clock)
         const newDay = i > 0 && formatHour(h.time, forecast.timezone, '24h') === '00:00'

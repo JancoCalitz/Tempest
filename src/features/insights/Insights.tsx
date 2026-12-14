@@ -30,6 +30,7 @@ import { loadNormals, saveNormals, type StoredNormals } from './normalsStorage'
 import { useLoad, type Loaded } from './useLoad'
 import { verify } from './verification'
 import styles from './Insights.module.css'
+import { scrollRegion } from '../../components/scrollRegion'
 
 /** History, anomalies and forecast verification for the selected place. */
 export function InsightsWorkspace() {
@@ -37,7 +38,7 @@ export function InsightsWorkspace() {
   if (!selected) {
     return (
       <WorkspaceMessage>
-        <EmptyState title="Choose a location">
+        <EmptyState level={2} title="Choose a location">
           <p>
             Search for a place above, or select a point on the Explore globe, to see its last 12 months of
             temperature and rainfall, how they compare with {REFERENCE.label}, and how well recent forecasts did.
@@ -226,7 +227,7 @@ function Recent({ history, normals }: { history: Parameters<typeof monthlyStats>
       </div>
       <details className={styles.tableToggle}>
         <summary>Table: months{normals ? ` compared with ${REFERENCE.label}` : ''}</summary>
-        <div className={styles.scroll}>
+        <div className={styles.scroll} {...scrollRegion('Monthly table')}>
           <table className={styles.table}>
             <caption className={styles.caption}>Monthly temperature and precipitation</caption>
             {head('Month')}
@@ -249,7 +250,7 @@ function Recent({ history, normals }: { history: Parameters<typeof monthlyStats>
 
       <h3 className={styles.blockTitle}>Seasons</h3>
       {seasonList.length ? (
-        <div className={styles.scroll}>
+        <div className={styles.scroll} {...scrollRegion('Seasons table')}>
           <table className={styles.table}>
             <caption className={styles.caption}>
               The last {seasonList.length} complete seasons, named by their months so they read the same in both
@@ -291,7 +292,7 @@ function Verification({ place, today }: { place: Place; today: Date }) {
       {state.status === 'ready' && summary && chart && (
         <>
           <ChartFrame title={chart.title} description={chart.description} option={chart.option} legend={chart.legend} height={200} />
-          <div className={styles.scroll}>
+          <div className={styles.scroll} {...scrollRegion('Verification table')}>
             <table className={styles.table}>
               <caption className={styles.caption}>
                 Hourly 2 m temperature,{' '}
