@@ -75,7 +75,7 @@
   --panel-w: 22.5rem;
   --timeline-h: 3.5rem;
   --bottomnav-h: 4rem;
-  --sheet-peek: 5.5rem;
+  --sheet-peek: 4.5rem;
   --hit-min: 2.75rem; /* 44px touch target */
 
   /* Motion */
@@ -88,8 +88,8 @@
   /* Layering */
   --z-workspace-ui: 10;
   --z-panel: 20;
+  --z-sheet: 25; /* below nav: the collapsed sheet tucks under the bottom nav */
   --z-nav: 30;
-  --z-sheet: 40;
 }
 
 @media (prefers-reduced-motion: reduce) {
