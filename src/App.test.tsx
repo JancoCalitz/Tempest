@@ -1,6 +1,9 @@
 import { act, render, screen, within } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
+
+// jsdom has no WebGL; the globe itself is covered in GlobeView.test.tsx.
+vi.mock('./features/globe/webgl', () => ({ hasWebGL: () => false }))
 
 async function goTo(hash: string) {
   await act(async () => {
@@ -72,7 +75,7 @@ describe('Sections', () => {
     const panel = screen.getByRole('complementary', { name: 'Location' })
     expect(within(panel).getByRole('heading', { name: 'No location selected' })).toBeInTheDocument()
     expect(within(panel).getByRole('heading', { name: 'Saved places' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Globe not connected' })).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('3D globe unavailable')
   })
 
   it('Radar separates observed and model layers, all unavailable', async () => {

@@ -24,6 +24,11 @@ export default defineConfig({
       })),
     }),
   ],
+  build: {
+    // CesiumJS is ~4 MB minified (~1 MB gzip). It is lazy-loaded in its own
+    // chunk after the shell renders, so the default 500 kB warning is noise.
+    chunkSizeWarningLimit: 4500,
+  },
   define: {
     CESIUM_BASE_URL: JSON.stringify(`${base}${cesiumBaseUrl}/`),
   },

@@ -1,0 +1,72 @@
+import { Component, lazy, Suspense, useState, type ReactNode } from 'react'
+import { ErrorState, LoadingState } from '../../components/States'
+import { WorkspaceMessage } from '../../components/WorkspaceMessage'
+import { imageryNote, type ImageryStatus } from './imagery'
+import { hasWebGL } from './webgl'
+import styles from './GlobeView.module.css'
+
+const CesiumGlobe = lazy(() => import('./CesiumGlobe'))
+
+/**
+ * Workspace entry point for the globe: checks WebGL, lazy-loads Cesium,
+ * and turns any failure into an explicit message instead of a blank canvas.
+ */
+export function GlobeView() {
+  const [webgl] = useState(hasWebGL)
+  const [imagery, setImagery] = useState<ImageryStatus>({ kind: 'loading' })
+
+  if (!webgl) {
+    return (
+      <WorkspaceMessage>
+        <ErrorState
+          title="3D globe unavailable"
+          message="This browser or device does not support WebGL, which the globe needs. Try an up-to-date browser, or check that hardware acceleration is turned on."
+        />
+      </WorkspaceMessage>
+    )
+  }
+
+  const note = imageryNote(imagery)
+
+  return (
+    <GlobeErrorBoundary>
+      <Suspense
+        fallback={
+          <WorkspaceMessage>
+            <LoadingState label="Loading globe" />
+          </WorkspaceMessage>
+        }
+      >
+        <CesiumGlobe onImageryStatus={setImagery} />
+        {note && (
+          <p className={styles.note} role="note">
+            {note}
+          </p>
+        )}
+      </Suspense>
+    </GlobeErrorBoundary>
+  )
+}
+
+class GlobeErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+
+  render() {
+    if (this.state.failed) {
+      return (
+        <WorkspaceMessage>
+          <ErrorState
+            title="The globe failed to start"
+            message="The 3D engine could not be initialised. Reloading the page usually fixes this; if it persists, your graphics driver may be blocking WebGL."
+            onRetry={() => window.location.reload()}
+          />
+        </WorkspaceMessage>
+      )
+    }
+    return this.props.children
+  }
+}

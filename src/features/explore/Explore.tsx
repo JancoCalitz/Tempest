@@ -1,17 +1,9 @@
 import { EmptyState } from '../../components/States'
-import { WorkspaceMessage } from '../../components/WorkspaceMessage'
 import { Section } from '../../components/Section'
-import { Graticule } from './Graticule'
+import { GlobeView } from '../globe/GlobeView'
 
 export function ExploreWorkspace() {
-  return (
-    <WorkspaceMessage figure={<Graticule />}>
-      <EmptyState title="Globe not connected">
-        The interactive 3D Earth is not part of this build yet. Once it is, you will rotate and zoom it
-        here and pick any point to inspect its weather.
-      </EmptyState>
-    </WorkspaceMessage>
-  )
+  return <GlobeView />
 }
 
 export function ExplorePanel() {
