@@ -10,10 +10,12 @@ interface WeatherStatusProps {
   idle?: ReactNode
   /** Wraps the loading and error states (e.g. in a panel section). */
   wrap?: (node: ReactNode) => ReactNode
+  /** Heading level of the error title: 2 when the status stands in for the page. */
+  level?: 2 | 3
 }
 
 /** Loading, error and idle handling around anything that needs the forecast. */
-export function WeatherStatus({ children, idle = null, wrap = (n) => n }: WeatherStatusProps) {
+export function WeatherStatus({ children, idle = null, wrap = (n) => n, level = 3 }: WeatherStatusProps) {
   const { state, retry } = useForecast()
   switch (state.status) {
     case 'idle':
@@ -23,6 +25,7 @@ export function WeatherStatus({ children, idle = null, wrap = (n) => n }: Weathe
     case 'error':
       return wrap(
         <ErrorState
+          level={level}
           title="Weather unavailable"
           message={
             state.retryAfter

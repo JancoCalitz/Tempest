@@ -87,6 +87,7 @@ function ComparePage() {
 function PlaceForecast() {
   return (
     <WeatherStatus
+      level={2}
       idle={
         <WorkspaceMessage belowControls>
           <EmptyState level={2} title="Choose a location">

@@ -44,6 +44,7 @@
   left: 0;
   right: 0;
   z-index: var(--z-sheet);
+  max-height: min(24rem, 60vh);
   max-height: min(24rem, 60dvh);
   overflow-y: auto;
   border: 1px solid var(--line-strong);

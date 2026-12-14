@@ -5,6 +5,7 @@
  */
 .shell {
   display: grid;
+  height: 100vh; /* fallback for browsers without dynamic viewport units */
   height: 100dvh;
   grid-template-columns: var(--rail-w) minmax(0, 1fr) var(--panel-w);
   grid-template-rows: var(--topbar-h) minmax(0, 1fr);
