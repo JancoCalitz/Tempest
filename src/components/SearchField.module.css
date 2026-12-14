@@ -66,8 +66,13 @@
     gap: var(--space-1);
   }
 
+  /* Sits over the globe imagery: needs its own solid backing to stay legible. */
   .floating .hint {
     position: static;
-    padding-inline: var(--space-1);
+    align-self: flex-start;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-sm);
+    background: var(--ink-1);
+    color: var(--text-2);
   }
 }
