@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Route } from './app/routes'
+import { ForecastProvider } from './app/forecast'
 import { SelectionProvider } from './app/selection'
 import { UnitsProvider } from './app/units'
 import { useHashRoute } from './app/useHashRoute'
@@ -39,7 +40,9 @@ export default function App() {
   return (
     <UnitsProvider>
       <SelectionProvider>
-        <Tempest />
+        <ForecastProvider>
+          <Tempest />
+        </ForecastProvider>
       </SelectionProvider>
     </UnitsProvider>
   )

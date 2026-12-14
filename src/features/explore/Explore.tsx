@@ -1,11 +1,17 @@
+import { useForecast } from '../../app/forecastContext'
 import { useSelection } from '../../app/selectionContext'
+import { useUnits } from '../../app/unitsContext'
 import { Button } from '../../components/Button'
 import { Section } from '../../components/Section'
 import { EmptyState } from '../../components/States'
 import { formatLatLon } from '../../utils/geo'
+import { formatTemperature } from '../../utils/units'
 import { GlobeView } from '../globe/GlobeView'
 import { placeLabel, placeSubtitle } from '../search/place'
 import { UnitsSettings } from '../settings/UnitsSettings'
+import { CurrentConditions } from '../weather/CurrentConditions'
+import { SourceNote } from '../weather/SourceNote'
+import { WeatherStatus } from '../weather/WeatherStatus'
 import styles from './Explore.module.css'
 
 export function ExploreWorkspace() {
@@ -31,10 +37,6 @@ export function ExplorePanel() {
                 <p className={styles.coords}>{formatLatLon(selected)}</p>
               </>
             )}
-            <p className="muted">
-              Current conditions and the forecast for this point will appear here once live weather
-              is connected.
-            </p>
             <div>
               <Button size="sm" variant="quiet" onClick={clear}>
                 Clear selection
@@ -48,6 +50,18 @@ export function ExplorePanel() {
           </EmptyState>
         )}
       </Section>
+      {selected && (
+        <Section heading="Now">
+          <WeatherStatus>
+            {(forecast) => (
+              <>
+                <CurrentConditions forecast={forecast} />
+                <SourceNote forecast={forecast} />
+              </>
+            )}
+          </WeatherStatus>
+        </Section>
+      )}
       <Section heading="Saved places">
         <p className="muted">
           Nothing saved. Places you save are kept in this browser only and are not synced between
@@ -61,8 +75,14 @@ export function ExplorePanel() {
   )
 }
 
-/** Compact selection readout for the collapsed mobile sheet. */
+/** Compact readout for the collapsed mobile sheet: place and current temperature. */
 export function ExploreSummary() {
   const { selected } = useSelection()
-  return selected ? placeLabel(selected, 1) : null
+  const { state } = useForecast()
+  const { units } = useUnits()
+  if (!selected) return null
+  const label = placeLabel(selected, 1)
+  return state.status === 'ready'
+    ? `${label} · ${formatTemperature(state.forecast.current.temperature, units.temperature)}`
+    : label
 }
