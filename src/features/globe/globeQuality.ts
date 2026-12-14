@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { browserStorage } from '../../utils/storage'
 
 /** Rendering detail for the globe. Reduced trades sharpness and shading for speed on weaker devices. */
 export type GlobeQuality = 'standard' | 'reduced'
@@ -21,7 +22,7 @@ export const QUALITY_SETTINGS: Record<GlobeQuality, QualitySettings> = {
 // Stored in this browser only (localStorage).
 export const GLOBE_QUALITY_KEY = 'tempest.globeQuality.v1'
 
-export function loadGlobeQuality(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): GlobeQuality {
+export function loadGlobeQuality(storage: Pick<Storage, 'getItem'> | undefined = browserStorage()): GlobeQuality {
   try {
     return storage?.getItem(GLOBE_QUALITY_KEY) === 'reduced' ? 'reduced' : 'standard'
   } catch {
@@ -54,7 +55,7 @@ function subscribe(listener: () => void) {
 export function setGlobeQuality(next: GlobeQuality) {
   current = next
   try {
-    globalThis.localStorage?.setItem(GLOBE_QUALITY_KEY, next)
+    browserStorage()?.setItem(GLOBE_QUALITY_KEY, next)
   } catch {
     // Storage blocked: the choice lasts for this visit only.
   }

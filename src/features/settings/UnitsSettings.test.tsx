@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { UnitsProvider } from '../../app/units'
 import { useUnits } from '../../app/unitsContext'
 import { UNITS_STORAGE_KEY } from '../../app/unitsStorage'
@@ -47,5 +47,16 @@ describe('UnitsSettings', () => {
     setup()
     expect(screen.getByRole('group', { name: 'Wind' })).toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Clock' })).toBeInTheDocument()
+  })
+
+  it('still works for the visit when the browser blocks storage', async () => {
+    const spy = vi.spyOn(globalThis, 'localStorage', 'get').mockImplementation(() => {
+      throw new DOMException('denied', 'SecurityError')
+    })
+    setup()
+    expect(screen.getByTestId('reading')).toHaveTextContent('20 °C')
+    await userEvent.click(screen.getByRole('radio', { name: '°F' }))
+    expect(screen.getByTestId('reading')).toHaveTextContent('68 °F')
+    spy.mockRestore()
   })
 })

@@ -1,4 +1,5 @@
 import type { Place } from '../types/weather'
+import { browserStorage } from '../utils/storage'
 
 // Stored in this browser only (localStorage). Not synced across devices.
 export const PLACES_STORAGE_KEY = 'tempest.places.v1'
@@ -33,7 +34,7 @@ function toPlace(raw: unknown): Place | null {
   }
 }
 
-export function loadPlaces(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): Place[] {
+export function loadPlaces(storage: Pick<Storage, 'getItem'> | undefined = browserStorage()): Place[] {
   try {
     const raw: unknown = JSON.parse(storage?.getItem(PLACES_STORAGE_KEY) ?? '[]')
     if (!Array.isArray(raw)) return []
@@ -49,7 +50,7 @@ export function loadPlaces(storage: Pick<Storage, 'getItem'> | undefined = globa
   }
 }
 
-export function savePlaces(places: Place[], storage: Pick<Storage, 'setItem'> | undefined = globalThis.localStorage) {
+export function savePlaces(places: Place[], storage: Pick<Storage, 'setItem'> | undefined = browserStorage()) {
   try {
     storage?.setItem(PLACES_STORAGE_KEY, JSON.stringify(places))
   } catch {

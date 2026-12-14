@@ -1,4 +1,5 @@
 import { METRIC, UNIT_LABELS, type UnitPreferences } from '../utils/units'
+import { browserStorage } from '../utils/storage'
 
 // Stored in this browser only (localStorage). Not synced across devices.
 export const UNITS_STORAGE_KEY = 'tempest.units.v1'
@@ -9,7 +10,7 @@ function pick<K extends keyof UnitPreferences>(raw: unknown, key: K): UnitPrefer
 }
 
 /** Reads stored preferences; anything missing or invalid falls back to metric. */
-export function loadUnits(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): UnitPreferences {
+export function loadUnits(storage: Pick<Storage, 'getItem'> | undefined = browserStorage()): UnitPreferences {
   try {
     const raw: unknown = JSON.parse(storage?.getItem(UNITS_STORAGE_KEY) ?? 'null')
     if (typeof raw !== 'object' || raw === null) return METRIC
@@ -25,7 +26,7 @@ export function loadUnits(storage: Pick<Storage, 'getItem'> | undefined = global
   }
 }
 
-export function saveUnits(units: UnitPreferences, storage: Pick<Storage, 'setItem'> | undefined = globalThis.localStorage) {
+export function saveUnits(units: UnitPreferences, storage: Pick<Storage, 'setItem'> | undefined = browserStorage()) {
   try {
     storage?.setItem(UNITS_STORAGE_KEY, JSON.stringify(units))
   } catch {
