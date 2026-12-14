@@ -1,21 +1,29 @@
 .sheet {
-  --sheet-open: min(65dvh, 36rem);
+  /* Full height leaves the floating search visible above the sheet. */
+  --sheet-full: calc(100% - var(--space-8) - var(--space-5));
+  /* Below the workspace centre, where the globe puts the selected place. */
+  --sheet-half: min(40dvh, 24rem);
 
   grid-area: work;
   align-self: end;
   display: flex;
   flex-direction: column;
-  height: var(--sheet-open);
+  height: var(--sheet-full);
   border-top: 1px solid var(--line-strong);
   border-radius: var(--radius-md) var(--radius-md) 0 0;
   background: var(--ink-1);
   z-index: var(--z-sheet);
-  /* Collapsed: slide down so only the peek remains visible. */
-  transform: translateY(calc(var(--sheet-open) - var(--sheet-peek)));
+  /* The sheet is always full height; snaps slide it down so only part shows.
+     In a transform, 100% is the sheet's own height. */
+  transform: translateY(calc(100% - var(--sheet-peek)));
   transition: transform var(--dur-med) var(--ease-out);
 }
 
-.sheet[data-expanded='true'] {
+.sheet[data-snap='half'] {
+  transform: translateY(calc(100% - var(--sheet-half)));
+}
+
+.sheet[data-snap='full'] {
   transform: none;
 }
 
@@ -29,7 +37,8 @@
   align-items: center;
   gap: var(--space-2);
   flex: none;
-  min-height: var(--sheet-peek);
+  /* Exactly the peek, so snap offsets line up with what is visible. */
+  height: var(--sheet-peek);
   padding: var(--space-2) var(--space-5) var(--space-4);
   border: 0;
   border-bottom: 1px solid var(--line);
@@ -79,4 +88,11 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: var(--space-5);
+}
+
+/* At half height the lower part of the sheet is off-screen, so the body is
+   sized to the visible part: scrolling still reaches the last item. */
+.sheet[data-snap='half'] .body {
+  flex: none;
+  height: calc(var(--sheet-half) - var(--sheet-peek));
 }

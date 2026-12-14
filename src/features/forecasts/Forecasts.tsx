@@ -85,7 +85,7 @@ function PlaceForecast() {
   return (
     <WeatherStatus
       idle={
-        <WorkspaceMessage>
+        <WorkspaceMessage belowControls>
           <EmptyState title="Choose a location">
             <p>
               Search for a place above, or select a point on the Explore globe, to see its hourly and
@@ -94,7 +94,7 @@ function PlaceForecast() {
           </EmptyState>
         </WorkspaceMessage>
       }
-      wrap={(node) => <WorkspaceMessage>{node}</WorkspaceMessage>}
+      wrap={(node) => <WorkspaceMessage belowControls>{node}</WorkspaceMessage>}
     >
       {(forecast) => <ForecastPage forecast={forecast} />}
     </WeatherStatus>

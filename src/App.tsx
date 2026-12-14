@@ -2,7 +2,9 @@ import type { ReactNode } from 'react'
 import type { Route } from './app/routes'
 import { ForecastProvider } from './app/forecast'
 import { SavedPlacesProvider } from './app/savedPlaces'
+import { placeKey } from './app/savedPlacesStorage'
 import { SelectionProvider } from './app/selection'
+import { useSelection } from './app/selectionContext'
 import { UnitsProvider } from './app/units'
 import { useHashRoute } from './app/useHashRoute'
 import { useLayout } from './app/useLayout'
@@ -61,6 +63,7 @@ function Tempest() {
   const [route, navigate] = useHashRoute()
   const layout = useLayout()
   const section = SECTIONS[route]
+  const { selected } = useSelection()
 
   return (
     <AppShell
@@ -77,6 +80,8 @@ function Tempest() {
           // key: reset drawer/sheet state when switching sections
           <DetailPanel
             key={route}
+            // A new selection opens the sheet (mobile) or drawer (tablet) to show it.
+            revealKey={selected ? placeKey(selected) : null}
             layout={layout}
             title={section.panel.title}
             summary={section.panel.summary}
