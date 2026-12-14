@@ -127,6 +127,22 @@ Three stated rules, applied to the next 72 hours of the Open-Meteo forecast:
 
 A signal does not mean an event will happen, and no signal does not rule one out. Hours without data are counted and reported, never treated as calm. **There is no hail indicator**: Open-Meteo reports hail (codes 96 and 99) only from models with an explicit hail forecast, such as DWD ICON over central Europe, so most places have no reliable hail data.
 
+## Insights: history, anomalies and forecast verification
+
+**Insights** covers the selected place's recent climate and how well recent forecasts did. All history is **ERA5 reanalysis** from Open-Meteo's [Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api). ERA5 blends observations with a weather model on a 0.25° grid (about 25 km); it is not station data, and the page says so.
+
+- **Last 12 months:** monthly mean temperature and precipitation totals, plus the last four complete seasons. Seasons are named by their months ("Dec 2025 – Feb 2026"), so they read the same in both hemispheres.
+  - A month counts only when ERA5 has every one of its days. ERA5 runs about 5 days behind, so the current month appears once it is complete. Partial months are left out, never estimated.
+- **Compared with 1991–2020:** the WMO standard reference period. Temperature is shown as a difference; precipitation as a percent of the average, left blank where the average is near zero.
+  - Thirty years of daily data costs about 800 of the 10,000 free Open-Meteo calls a day. It loads only when you press the button, and the result is saved in this browser (localStorage, per place, up to 24 places).
+  - If any month has fewer than 30 complete years, the page says so.
+- **How recent forecasts did:** hourly 2 m temperature forecasts as issued 1–7 days ahead, from Open-Meteo's [Previous Runs](https://open-meteo.com/en/docs/previous-runs-api) archive, compared with ERA5 for the same hours over the last 40 days.
+  - Each lead day shows mean absolute error, bias (forecast minus ERA5), and the number of hours and days compared. Only hours with both values count.
+  - The page states the method and its limits: reanalysis is not a thermometer, the two grids differ, consecutive hours are not independent, and one place over one month says little about a model in general.
+- **Reproducible:** every section links to the exact request it used, and both grid cells (with elevation) are shown.
+- **Grid cell:** ERA5 is requested with Open-Meteo's default land-preferring cell. The plain nearest cell can be sea for a coastal place; for Cape Town it lies in False Bay and reads about 1.6 °C cooler in November.
+- **No forecast archive of its own:** Tempest has no server, and Open-Meteo's terms neither allow nor forbid storing responses, while its archive (from 2024) already records forecasts as issued.
+
 ## Deployment
 
 Pushes to `main` run `.github/workflows/deploy.yml`, which type-checks, lints, tests, builds and publishes `dist/` to GitHub Pages at <https://jancocalitz.github.io/Tempest/>.
