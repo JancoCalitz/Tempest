@@ -55,7 +55,7 @@ export const WARNING_SOURCES: Record<WarningSourceId, WarningSource> = {
  * app asks, at most about two minutes old. Empty until it is deployed; the
  * copy published with the site is then the only source.
  */
-export const SAWS_RELAY_URL: string = ''
+export const SAWS_RELAY_URL: string = 'https://tempest-saws-relay.calitzjanco.workers.dev/saws-warnings.json'
 
 WARNING_SOURCES.saws.attribution = SAWS_RELAY_URL
   ? 'Public domain. Tempest reads the SAWS feed when you open a page (at most a few minutes old); if that fails, it uses a copy that can be older'
