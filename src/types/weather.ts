@@ -1,0 +1,86 @@
+// Application-level weather types. Provider responses are converted into
+// these shapes by adapters in src/services; components never see raw JSON.
+//
+// Canonical units: °C, km/h, mm, hPa, %. Conversion happens only at display
+// time (src/utils/units.ts). A `null` value means "no data", never zero.
+
+/** A location the user chose — from search or by clicking the globe. */
+export interface Place {
+  lat: number
+  lon: number
+  /** Place name from geocoding; absent for a point picked on the globe. */
+  name?: string
+  /** First-level region (state / province). */
+  region?: string
+  country?: string
+  countryCode?: string
+  /** IANA timezone, when known from geocoding. */
+  timezone?: string
+  /** Where the place came from: search result or a point on the globe. */
+  origin: 'search' | 'globe'
+}
+
+/** Where a dataset came from and when Tempest fetched it. */
+export interface DataSource {
+  provider: 'Open-Meteo'
+  /** Human-facing page for attribution links. */
+  url: string
+  retrievedAt: Date
+}
+
+export interface CurrentConditions {
+  /** Valid time of the values (start of the provider's 15-minute interval). */
+  time: Date
+  temperature: number | null
+  apparentTemperature: number | null
+  humidity: number | null
+  precipitation: number | null
+  weatherCode: number | null
+  cloudCover: number | null
+  pressure: number | null
+  windSpeed: number | null
+  windDirection: number | null
+  windGusts: number | null
+  isDay: boolean | null
+}
+
+export interface HourlyPoint {
+  time: Date
+  temperature: number | null
+  precipitationProbability: number | null
+  precipitation: number | null
+  weatherCode: number | null
+  windSpeed: number | null
+  windDirection: number | null
+}
+
+export interface DailyPoint {
+  /** Midnight at the start of the day, in the forecast location's timezone. */
+  date: Date
+  weatherCode: number | null
+  temperatureMax: number | null
+  temperatureMin: number | null
+  precipitationSum: number | null
+  precipitationProbabilityMax: number | null
+  windSpeedMax: number | null
+  windGustsMax: number | null
+  sunrise: Date | null
+  sunset: Date | null
+  uvIndexMax: number | null
+}
+
+export interface Forecast {
+  /** The model grid cell the provider used, which can differ slightly from the request. */
+  gridLat: number
+  gridLon: number
+  /** Elevation (m) used for the forecast; null when unknown. */
+  elevation: number | null
+  /** IANA timezone of the location, e.g. "Africa/Johannesburg". */
+  timezone: string
+  /** Short label such as "SAST" or "GMT+2". */
+  timezoneAbbreviation: string
+  current: CurrentConditions
+  hourly: HourlyPoint[]
+  daily: DailyPoint[]
+  source: DataSource
+}
