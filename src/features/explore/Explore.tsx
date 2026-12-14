@@ -6,7 +6,6 @@ import { Section } from '../../components/Section'
 import { EmptyState } from '../../components/States'
 import { formatLatLon } from '../../utils/geo'
 import { formatTemperature } from '../../utils/units'
-import { GlobeView } from '../globe/GlobeView'
 import { placeLabel, placeSubtitle } from '../search/place'
 import { UnitsSettings } from '../settings/UnitsSettings'
 import { CurrentConditions } from '../weather/CurrentConditions'
@@ -15,10 +14,6 @@ import { HourlyStrip } from '../weather/HourlyStrip'
 import { SourceNote } from '../weather/SourceNote'
 import { WeatherStatus } from '../weather/WeatherStatus'
 import styles from './Explore.module.css'
-
-export function ExploreWorkspace() {
-  return <GlobeView />
-}
 
 export function ExplorePanel() {
   const { selected, clear } = useSelection()
@@ -67,7 +62,7 @@ export function ExplorePanel() {
                 <a className={styles.more} href="#/forecasts">
                   Full forecast, hourly and 16 days
                 </a>
-                <SourceNote forecast={forecast} />
+                <SourceNote source={forecast.source} />
               </Section>
             </>
           )}

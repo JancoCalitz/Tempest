@@ -1,9 +1,23 @@
-.note {
+/* Top-of-globe notes and keys share one stack so they never overlap. */
+.overlays {
   position: absolute;
   top: var(--space-3);
   left: var(--space-4);
+  right: var(--space-4);
   z-index: var(--z-workspace-ui);
-  max-width: min(30rem, calc(100% - 2 * var(--space-4)));
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  pointer-events: none;
+}
+
+.overlays > * {
+  pointer-events: auto;
+}
+
+.note {
+  max-width: 30rem;
   padding: var(--space-1) var(--space-2);
   border-left: 2px solid var(--line-strong);
   background: rgb(10 13 18 / 0.8);
@@ -11,10 +25,23 @@
   color: var(--text-2);
 }
 
-/* Mobile: clear the floating search field. */
+/* The key keeps to the right even when there is no note. */
+.overlays > :last-child:not(.note) {
+  margin-left: auto;
+}
+
+/* Mobile: clear the floating search field and stack. */
 @media (max-width: 39.99rem) {
-  .note {
+  .overlays {
     top: calc(var(--space-8) + var(--space-5));
     left: var(--space-3);
+    right: var(--space-3);
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-2);
+  }
+
+  .overlays > :last-child:not(.note) {
+    align-self: flex-end;
   }
 }

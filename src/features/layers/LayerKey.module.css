@@ -1,0 +1,60 @@
+.key {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: rgb(10 13 18 / 0.85);
+}
+
+.summary {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-6);
+  position: relative;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  list-style: none;
+}
+
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Disclosure chevron drawn in CSS: points right when closed, down when open. */
+.summary::before {
+  content: '';
+  position: absolute;
+  top: 0.8rem;
+  left: var(--space-3);
+  width: 0.375rem;
+  height: 0.375rem;
+  border-right: 1.5px solid var(--text-3);
+  border-bottom: 1.5px solid var(--text-3);
+  rotate: -45deg;
+  transition: rotate var(--dur-fast) var(--ease-out);
+}
+
+.key[open] > .summary::before {
+  rotate: 45deg;
+}
+
+.summary:hover .title {
+  color: var(--text-1);
+}
+
+.summary:hover::before {
+  border-color: var(--text-1);
+}
+
+.title {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  color: var(--text-1);
+}
+
+.kind {
+  font-size: var(--text-xs);
+  color: var(--text-3);
+}
+
+.body {
+  padding: 0 var(--space-3) var(--space-2);
+}

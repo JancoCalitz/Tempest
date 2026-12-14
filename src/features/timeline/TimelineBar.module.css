@@ -165,10 +165,10 @@
 @media (max-width: 39.99rem) {
   .bar {
     display: grid;
-    grid-template-columns: auto auto 1fr;
+    grid-template-columns: 1fr auto;
     grid-template-areas:
-      'controls speed readout'
-      'track track track';
+      'controls readout'
+      'track speed';
     gap: var(--space-1) var(--space-2);
     padding: var(--space-2) var(--space-3) var(--space-3);
   }

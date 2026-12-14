@@ -1,8 +1,11 @@
-import { Component, lazy, Suspense, useCallback, useState, type ReactNode } from 'react'
+import { Component, lazy, Suspense, useCallback, useMemo, useState, type ReactNode } from 'react'
 import { useSelection } from '../../app/selectionContext'
 import { ErrorState, LoadingState } from '../../components/States'
 import type { GeoPoint } from '../../utils/geo'
 import { WorkspaceMessage } from '../../components/WorkspaceMessage'
+import { LayerKey } from '../layers/LayerKey'
+import { useLayers } from '../layers/layersContext'
+import { buildOverlay } from '../layers/overlay'
 import { imageryNote, type ImageryStatus } from './imagery'
 import { hasWebGL } from './webgl'
 import styles from './GlobeView.module.css'
@@ -18,6 +21,12 @@ export function GlobeView() {
   const [imagery, setImagery] = useState<ImageryStatus>({ kind: 'loading' })
   const { selected, select } = useSelection()
   const selectPoint = useCallback((p: GeoPoint) => select({ ...p, origin: 'globe' }), [select])
+  const { active, grid, timeIndex, opacity } = useLayers()
+  const field = grid.status === 'ready' ? grid.field : null
+  const overlay = useMemo(
+    () => (active && field ? buildOverlay(active, field, timeIndex, opacity) : null),
+    [active, field, timeIndex, opacity],
+  )
 
   if (!webgl) {
     return (
@@ -41,12 +50,15 @@ export function GlobeView() {
           </WorkspaceMessage>
         }
       >
-        <CesiumGlobe onImageryStatus={setImagery} selected={selected} onSelect={selectPoint} />
-        {note && (
-          <p className={styles.note} role="note">
-            {note}
-          </p>
-        )}
+        <CesiumGlobe onImageryStatus={setImagery} selected={selected} onSelect={selectPoint} overlay={overlay} />
+        <div className={styles.overlays}>
+          {note && (
+            <p className={styles.note} role="note">
+              {note}
+            </p>
+          )}
+          <LayerKey />
+        </div>
       </Suspense>
     </GlobeErrorBoundary>
   )

@@ -77,3 +77,95 @@
 .switch:disabled::after {
   background: var(--text-disabled);
 }
+
+.choices {
+  display: grid;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  border: 0;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--hit-min);
+  font-size: var(--text-sm);
+  color: var(--text-1);
+  cursor: pointer;
+}
+
+.choice + .choice {
+  border-top: 1px solid var(--line);
+}
+
+.choice:hover {
+  color: var(--text-1);
+  background: var(--ink-2);
+}
+
+/* Native radio, tinted: the chosen layer wears the "selected" signal colour. */
+.radio {
+  width: 1rem;
+  height: 1rem;
+  margin: 0 0 0 var(--space-1);
+  accent-color: var(--signal);
+  cursor: pointer;
+}
+
+.opacity {
+  display: grid;
+  grid-template-columns: auto 1fr 3rem;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+
+.slider {
+  width: 100%;
+  accent-color: var(--signal);
+  cursor: pointer;
+}
+
+.slider:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.value,
+.mono {
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--text-1);
+}
+
+.facts {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+}
+
+.facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.facts dt {
+  color: var(--text-2);
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.small {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-xs);
+  line-height: var(--leading-body);
+  color: var(--text-2);
+}
