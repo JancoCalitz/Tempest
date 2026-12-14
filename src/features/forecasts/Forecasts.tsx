@@ -41,6 +41,7 @@ import { placeLabel, placeSubtitle } from '../search/place'
 import { SourceNote } from '../weather/SourceNote'
 import { WeatherStatus } from '../weather/WeatherStatus'
 import styles from './Forecasts.module.css'
+import { sunText } from '../../utils/sun'
 import { scrollRegion } from '../../components/scrollRegion'
 
 /** Units go in column headers; cells stay numeric. */
@@ -182,8 +183,8 @@ function NowDetails({ forecast, now }: { forecast: Forecast; now: Date }) {
     ['Cloud cover', formatPercent(c.cloudCover)],
     ['Visibility', formatVisibility(hour?.visibility ?? null, units)],
     ['UV index now', hour ? `${formatUv(hour.uvIndex)} · ${uvCategory(hour.uvIndex)}` : NO_DATA],
-    ['Sunrise', clock(today?.sunrise)],
-    ['Sunset', clock(today?.sunset)],
+    ['Sunrise', sunText(today, 'sunrise', clock)],
+    ['Sunset', sunText(today, 'sunset', clock)],
     ['Daylight', formatDuration(today?.daylightDuration ?? null)],
   ]
 
@@ -347,8 +348,8 @@ function DailyTable({
         {formatWind(d.windSpeedMax, units.wind, false)} / {formatWind(d.windGustsMax, units.wind, false)}
       </td>
       <td className={styles.num}>{formatUv(d.uvIndexMax)}</td>
-      <td className={styles.num}>{clock(d.sunrise)}</td>
-      <td className={styles.num}>{clock(d.sunset)}</td>
+      <td className={styles.num}>{sunText(d, 'sunrise', clock)}</td>
+      <td className={styles.num}>{sunText(d, 'sunset', clock)}</td>
     </tr>
   )
 

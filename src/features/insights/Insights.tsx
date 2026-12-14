@@ -29,8 +29,8 @@ import { convertTemperatureDelta, monthlyCharts, signed, verificationChart } fro
 import { loadNormals, saveNormals, type StoredNormals } from './normalsStorage'
 import { useLoad, type Loaded } from './useLoad'
 import { verify } from './verification'
-import styles from './Insights.module.css'
 import { scrollRegion } from '../../components/scrollRegion'
+import styles from './Insights.module.css'
 
 /** History, anomalies and forecast verification for the selected place. */
 export function InsightsWorkspace() {
