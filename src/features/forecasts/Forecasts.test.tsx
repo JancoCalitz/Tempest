@@ -13,6 +13,9 @@ vi.mock('../../services/openMeteo', async (importOriginal) => ({
   fetchForecast: api.fetchForecast,
 }))
 
+// jsdom has no layout engine for ECharts; the chart options are tested in forecastCharts.test.ts.
+vi.mock('../charts/Chart', () => ({ default: () => <div data-testid="chart" /> }))
+
 const { ForecastsWorkspace } = await import('./Forecasts')
 
 const START = SYNTHETIC_START
@@ -48,6 +51,34 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('Forecasts page', () => {
+  it('details the current hour, including derived variables', async () => {
+    api.fetchForecast.mockResolvedValue(synthetic())
+    setup()
+    await userEvent.click(screen.getByRole('button', { name: 'pick' }))
+    const now = await screen.findByRole('region', { name: 'Now in detail' })
+    const value = (label: string) => within(now).getByText(label).nextElementSibling?.textContent
+    expect(value('Dew point')).toBe('6 °C')
+    expect(value('Visibility')).toBe('Over 10 km')
+    expect(value('UV index now')).toBe('2 · Low')
+    expect(value('Daylight')).toBe('12 h')
+    expect(value('Wind')).toBe('12 km/h from W')
+  })
+
+  it('charts one hourly variable at a time, with a text alternative', async () => {
+    api.fetchForecast.mockResolvedValue(synthetic())
+    setup()
+    await userEvent.click(screen.getByRole('button', { name: 'pick' }))
+    const hours = await screen.findByRole('region', { name: 'Hourly, next 7 days' })
+
+    expect(within(hours).getByRole('radio', { name: 'Temperature' })).toBeChecked()
+    expect(within(hours).getByRole('img', { name: /Hourly temperature for the next 7 days, from 10 to 22 °C/ })).toBeInTheDocument()
+    expect(within(hours).getByText('Feels like')).toBeInTheDocument()
+
+    await userEvent.click(within(hours).getByRole('radio', { name: 'Precipitation' }))
+    expect(within(hours).getByRole('img', { name: /chance of precipitation/ })).toBeInTheDocument()
+    expect(within(hours).getByRole('img', { name: /Hourly precipitation for the next 7 days/ })).toBeInTheDocument()
+  })
+
   it('asks for a location first', () => {
     setup()
     expect(screen.getByRole('heading', { name: 'Choose a location' })).toBeInTheDocument()
@@ -61,7 +92,8 @@ describe('Forecasts page', () => {
     expect(await screen.findByRole('heading', { name: 'London' })).toBeInTheDocument()
     expect(screen.getByText(/England, United Kingdom · Times are local to this location \(GMT\)/)).toBeInTheDocument()
 
-    const hours = screen.getByRole('region', { name: 'Next 48 hours' })
+    const hours = screen.getByRole('region', { name: 'Hourly, next 7 days' })
+    expect(within(hours).getByText('Table: next 48 hours')).toBeInTheDocument()
     const groups = within(hours).getAllByRole('rowheader').filter((th) => th.getAttribute('scope') === 'rowgroup')
     expect(groups.map((g) => g.textContent)).toEqual(['Today', 'Tomorrow', 'Wed 16 Dec'])
     // 09:00 today → 48 hourly rows.
