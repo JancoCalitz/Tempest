@@ -6,6 +6,7 @@ import { Section } from '../../components/Section'
 import { EmptyState } from '../../components/States'
 import { formatLatLon } from '../../utils/geo'
 import { formatTemperature } from '../../utils/units'
+import { OfficialWarnings } from '../alerts/OfficialWarnings'
 import { SavedPlacesList } from '../places/SavedPlacesList'
 import { SaveToggle } from '../places/SaveToggle'
 import { placeLabel, placeSubtitle } from '../search/place'
@@ -19,6 +20,7 @@ import styles from './Explore.module.css'
 
 export function ExplorePanel() {
   const { selected, clear } = useSelection()
+  const { state } = useForecast()
   return (
     <>
       <Section>
@@ -50,6 +52,14 @@ export function ExplorePanel() {
           </EmptyState>
         )}
       </Section>
+      {selected && (
+        <Section heading="Official warnings">
+          <OfficialWarnings
+            place={selected}
+            timeZone={state.status === 'ready' ? state.forecast.timezone : undefined}
+          />
+        </Section>
+      )}
       {selected && (
         <WeatherStatus wrap={(node) => <Section heading="Now">{node}</Section>}>
           {(forecast) => (

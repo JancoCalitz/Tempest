@@ -234,13 +234,18 @@ export function parseEccc(body: Json, lat: number, lon: number): OfficialAlert[]
         source: 'eccc',
         event: capitalise(event),
         headline: null,
-        terms: terms([
-          ['Type', p.alert_type],
-          ['Colour', colour && capitalise(colour)],
-          ['Confidence', p.confidence_en],
-          ['Impact', p.impact_en],
-          ['Status', p.status_en],
-        ]),
+        // GeoMet gives these in lower case ("statement", "issued").
+        terms: terms(
+          (
+            [
+              ['Type', p.alert_type],
+              ['Colour', colour],
+              ['Confidence', p.confidence_en],
+              ['Impact', p.impact_en],
+              ['Alert status', p.status_en],
+            ] as [string, unknown][]
+          ).map(([label, v]) => [label, typeof v === 'string' ? capitalise(v) : v]),
+        ),
         issued: date(p.publication_datetime),
         onset: null,
         until: ends ?? date(p.expiration_datetime),
