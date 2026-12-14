@@ -6,13 +6,14 @@ import { SavedPlacesProvider } from '../../app/savedPlaces'
 import { SelectionProvider } from '../../app/selection'
 import { useSelection } from '../../app/selectionContext'
 import type { SawsCopy } from '../../services/warnings'
-import type { MarineForecast, MarineHour } from '../../types/marine'
+import type { MarineForecast, MarineHour, SecondOpinion } from '../../types/marine'
 import type { Forecast } from '../../types/weather'
 import { SYNTHETIC_START, syntheticForecast } from '../../test/fixtures'
 
 const api = vi.hoisted(() => ({
   fetchForecast: vi.fn<() => Promise<Forecast>>(),
   fetchMarine: vi.fn<() => Promise<MarineForecast>>(),
+  fetchSecondOpinion: vi.fn<() => Promise<SecondOpinion>>(),
   fetchSawsCopy: vi.fn<() => Promise<SawsCopy>>(),
 }))
 vi.mock('../../services/openMeteo', async (importOriginal) => ({
@@ -22,6 +23,7 @@ vi.mock('../../services/openMeteo', async (importOriginal) => ({
 vi.mock('../../services/marine', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../services/marine')>()),
   fetchMarine: api.fetchMarine,
+  fetchSecondOpinion: api.fetchSecondOpinion,
 }))
 vi.mock('../../services/warnings', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../services/warnings')>()),
@@ -71,6 +73,24 @@ function marine(o: Partial<MarineForecast> = {}): MarineForecast {
   }
 }
 
+/** GFS and WW3: wind 20 km/h, waves 1.2 m, rougher (2 m) from 08:00. */
+function opinion(): SecondOpinion {
+  return {
+    windPoint: { lat: -34.25, lon: 18.5 },
+    wavePoint: { lat: -34.25, lon: 18.5 },
+    hours: Array.from({ length: 48 }, (_, i) => ({
+      time: new Date(SYNTHETIC_START + i * H),
+      wind: 20,
+      gusts: 30,
+      windDirection: 90,
+      waveHeight: i >= 8 ? 2 : 1.2,
+      wavePeriod: 7,
+      waveDirection: 135,
+    })),
+    source: { provider: 'Open-Meteo', url: 'https://open-meteo.com/', retrievedAt: new Date(NOW) },
+  }
+}
+
 const SIMONS_TOWN = { lat: -34.19, lon: 18.43, name: "Simon's Town", country: 'South Africa', countryCode: 'ZA', origin: 'search' as const }
 const LONDON = { lat: 51.5, lon: -0.12, name: 'London', country: 'United Kingdom', countryCode: 'GB', origin: 'search' as const }
 
@@ -112,6 +132,7 @@ beforeEach(() => {
   api.fetchForecast.mockReset().mockResolvedValue(syntheticForecast())
   api.fetchMarine.mockReset().mockResolvedValue(marine())
   api.fetchSawsCopy.mockReset().mockResolvedValue(copy())
+  api.fetchSecondOpinion.mockReset().mockResolvedValue(opinion())
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(NOW))
 })
@@ -272,6 +293,27 @@ describe('Fishing page', () => {
     expect(within(table).getAllByText(/% lit/).length).toBe(within(table).getAllByRole('row').length - 1)
     expect(within(moon).getByText(/Next (major|minor) period:/)).toBeInTheDocument()
     expect(within(moon).getByText(/not a forecast: studies of it give mixed results/)).toBeInTheDocument()
+  })
+
+  it('shows the GFS and WW3 second opinion for the picked hour, flagging values above the limits', async () => {
+    await setup()
+    const hours = await screen.findByRole('region', { name: /Next \d+ hours/ })
+    const second = await within(hours).findByRole('region', { name: /Second opinion: GFS and WW3/ })
+    expect(within(second).getByText(/^1\.2 m · 7 s from SE$/)).toBeInTheDocument()
+    expect(within(second).queryByText(/above your/)).not.toBeInTheDocument()
+    await userEvent.click(within(hours).getByRole('button', { name: /^Today 08:00:/ }))
+    expect(within(second).getByText(/above your 1\.5 m/)).toBeInTheDocument()
+    expect(within(second).getByText(/for comparison only/)).toBeInTheDocument()
+  })
+
+  it('keeps the page when the second opinion fails, and retries it', async () => {
+    api.fetchSecondOpinion.mockRejectedValueOnce(new Error('down'))
+    await setup()
+    const hours = await screen.findByRole('region', { name: /Next \d+ hours/ })
+    const second = within(hours).getByRole('region', { name: /Second opinion/ })
+    await within(second).findByText(/could not be loaded.*own forecast above is unaffected/)
+    await userEvent.click(within(second).getByRole('button', { name: 'Try again' }))
+    expect(await within(second).findByText(/^1\.2 m · 7 s from SE$/)).toBeInTheDocument()
   })
 
   it('offers a retry when the sea forecast fails', async () => {

@@ -61,3 +61,28 @@ export interface MarineForecast {
   offshore: OffshoreSample[]
   source: DataSource
 }
+
+/** One hour of the second opinion; null means the model had no value. */
+export interface SecondOpinionHour {
+  time: Date
+  /** km/h, from the direction given. */
+  wind: number | null
+  gusts: number | null
+  windDirection: number | null
+  /** Significant wave height, m; mean period, s; direction waves come from, °. */
+  waveHeight: number | null
+  wavePeriod: number | null
+  waveDirection: number | null
+}
+
+/**
+ * NOAA's GFS weather model and its GFS-Wave (WAVEWATCH III) sea model at the
+ * nearest sea cells: the models behind free forecasts such as Windfinder's,
+ * shown beside Tempest's own numbers. Not used to check the user's limits.
+ */
+export interface SecondOpinion {
+  windPoint: { lat: number; lon: number } | null
+  wavePoint: { lat: number; lon: number } | null
+  hours: SecondOpinionHour[]
+  source: DataSource
+}
