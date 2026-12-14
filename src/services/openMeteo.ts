@@ -2,9 +2,13 @@ import type {
   CurrentConditions,
   DailyPoint,
   Forecast,
+  GridCell,
+  GridField,
+  GridVariable,
   HourlyPoint,
   Place,
 } from '../types/weather'
+import { clampLat, normalizeLon } from '../utils/geo'
 
 // Adapter for the Open-Meteo forecast and geocoding APIs (no key required).
 // Docs: https://open-meteo.com/en/docs · Data licence: CC BY 4.0, attribution required.
@@ -114,11 +118,13 @@ class TtlCache<T> {
 
 const forecastCache = new TtlCache<Forecast>(FORECAST_TTL_MS)
 const searchCache = new TtlCache<Place[]>(SEARCH_TTL_MS)
+const gridCache = new TtlCache<GridField>(FORECAST_TTL_MS)
 
 /** Test helper: forget cached responses. */
 export function clearOpenMeteoCache() {
   forecastCache.clear()
   searchCache.clear()
+  gridCache.clear()
 }
 
 // ------------------------------------------------------------- validation
@@ -347,4 +353,131 @@ export async function fetchForecast(lat: number, lon: number, signal?: AbortSign
   const forecast = parseForecast(body, new Date())
   forecastCache.set(key, forecast)
   return forecast
+}
+
+// -------------------------------------------------------------------- grid
+
+/** Samples per side of the regional grid (GRID_SIZE² locations per request). */
+export const GRID_SIZE = 11
+/** Degrees between samples. Coarser than the models, so detail is not invented. */
+export const GRID_SPACING = 1
+/**
+ * Grid centres snap to this lattice (degrees), so selecting nearby points
+ * reuses one request instead of spending ~120 calls on each click.
+ */
+export const GRID_SNAP = 3
+/** Hourly valid times requested, from the current hour. */
+export const GRID_HOURS = 48
+
+const GRID_VARS: Record<GridVariable, string> = {
+  temperature: 'temperature_2m',
+  precipitation: 'precipitation',
+  cloudCover: 'cloud_cover',
+}
+const GRID_VARIABLES = Object.keys(GRID_VARS) as GridVariable[]
+
+/** Grid centre for a point: snapped, and kept far enough from the poles for a full grid. */
+export function gridCentre(lat: number, lon: number): { lat: number; lon: number } {
+  const half = ((GRID_SIZE - 1) / 2) * GRID_SPACING
+  const limit = 90 - half - GRID_SPACING
+  const snappedLat = Math.round(lat / GRID_SNAP) * GRID_SNAP
+  return {
+    lat: Math.max(-limit, Math.min(limit, snappedLat)),
+    lon: normalizeLon(Math.round(lon / GRID_SNAP) * GRID_SNAP),
+  }
+}
+
+/** Cells row by row, north to south, west to east. Longitudes wrap across the antimeridian. */
+export function gridCells(centre: { lat: number; lon: number }): GridCell[] {
+  const half = (GRID_SIZE - 1) / 2
+  const r = GRID_SPACING / 2
+  const cells: GridCell[] = []
+  for (let row = 0; row < GRID_SIZE; row++) {
+    const lat = clampLat(centre.lat + (half - row) * GRID_SPACING)
+    for (let col = 0; col < GRID_SIZE; col++) {
+      const lon = normalizeLon(centre.lon + (col - half) * GRID_SPACING)
+      cells.push({
+        lat,
+        lon,
+        west: normalizeLon(lon - r),
+        east: normalizeLon(lon + r),
+        south: lat - r,
+        north: lat + r,
+      })
+    }
+  }
+  return cells
+}
+
+export function gridUrl(cells: GridCell[]): string {
+  const params = new URLSearchParams({
+    latitude: cells.map((c) => c.lat.toFixed(2)).join(','),
+    longitude: cells.map((c) => c.lon.toFixed(2)).join(','),
+    hourly: GRID_VARIABLES.map((v) => GRID_VARS[v]).join(','),
+    forecast_hours: String(GRID_HOURS),
+    // Nearest model cell, not the default land preference: an even field near coasts.
+    cell_selection: 'nearest',
+    timezone: 'GMT',
+    timeformat: 'unixtime',
+  })
+  return `${FORECAST_URL}?${params}`
+}
+
+export function parseGrid(
+  body: unknown,
+  centre: { lat: number; lon: number },
+  cells: GridCell[],
+  retrievedAt: Date,
+): GridField {
+  // One location comes back as an object, several as an array.
+  const items = Array.isArray(body) ? body : [body]
+  if (items.length !== cells.length) invalid(`expected ${cells.length} grid points, got ${items.length}`)
+
+  const first = items[0]
+  const hourly0 = isObject(first) && isObject(first.hourly) ? first.hourly : invalid('missing hourly block')
+  const rawTimes = Array.isArray(hourly0.time) ? hourly0.time : invalid('missing hourly time')
+  const times = rawTimes.map((t) => unixDate(t) ?? invalid('bad hourly time'))
+
+  const values = {} as GridField['values']
+  for (const v of GRID_VARIABLES) values[v] = times.map(() => new Array<number | null>(cells.length).fill(null))
+
+  items.forEach((item, cell) => {
+    // A point without an hourly block stays null (missing), never zero.
+    if (!isObject(item) || !isObject(item.hourly)) return
+    for (const v of GRID_VARIABLES) {
+      const col = column(item.hourly, GRID_VARS[v], times.length)
+      for (let t = 0; t < times.length; t++) values[v][t][cell] = num(col[t])
+    }
+  })
+
+  const r = GRID_SPACING / 2
+  const half = ((GRID_SIZE - 1) / 2) * GRID_SPACING + r
+  return {
+    centre,
+    spacing: GRID_SPACING,
+    bounds: {
+      west: normalizeLon(centre.lon - half),
+      east: normalizeLon(centre.lon + half),
+      south: Math.max(-90, centre.lat - half),
+      north: Math.min(90, centre.lat + half),
+    },
+    cells,
+    times,
+    values,
+    source: { provider: 'Open-Meteo', url: OPEN_METEO_SITE, retrievedAt },
+  }
+}
+
+/** Regional forecast grid around a point (snapped; see GRID_SNAP). Cached for 10 minutes. */
+export async function fetchGrid(lat: number, lon: number, signal?: AbortSignal): Promise<GridField> {
+  const centre = gridCentre(lat, lon)
+  const key = `${centre.lat},${centre.lon}`
+  const cached = gridCache.get(key)
+  if (cached) return cached
+
+  const cells = gridCells(centre)
+  const body = await getJson(gridUrl(cells), signal)
+  const field = parseGrid(body, centre, cells, new Date())
+  gridCache.set(key, field)
+  return field
 }
