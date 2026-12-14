@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   LEAD_DAYS,
   clearHistoryCache,
-  era5Cell,
   era5DailyUrl,
   fetchDailyHistory,
   parseDailyHistory,
@@ -14,12 +13,12 @@ import {
 const T0 = Date.UTC(2026, 10, 1) / 1000
 
 describe('ERA5 daily history', () => {
-  it('asks for the nearest ERA5 cell, so one cell always gives the same request', () => {
-    expect(era5Cell(-33.92, 18.42)).toEqual({ lat: -34, lon: 18.5 })
+  it('asks ERA5 for the place, letting the provider prefer a land cell', () => {
     const url = new URL(era5DailyUrl(-33.92, 18.42, '1991-01-01', '2020-12-31'))
-    expect(url.searchParams.get('latitude')).toBe('-34.00')
+    expect(url.searchParams.get('latitude')).toBe('-33.9200')
     expect(url.searchParams.get('models')).toBe('era5')
-    expect(url.searchParams.get('cell_selection')).toBe('nearest')
+    // Not "nearest": that can be a sea cell for a coastal place.
+    expect(url.searchParams.has('cell_selection')).toBe(false)
     expect(url.searchParams.get('daily')).toBe('temperature_2m_mean,precipitation_sum')
   })
 
@@ -61,7 +60,7 @@ describe('ERA5 daily history', () => {
           new Response(JSON.stringify({ latitude: 0, longitude: 0, timezone: 'UTC', daily: { time: ['2026-01-01'] } })),
       )
       await fetchDailyHistory(1, 1, '2026-01-01', '2026-01-01')
-      await fetchDailyHistory(1.01, 0.99, '2026-01-01', '2026-01-01')
+      await fetchDailyHistory(1, 1, '2026-01-01', '2026-01-01')
       expect(fetchMock).toHaveBeenCalledTimes(1)
     })
   })

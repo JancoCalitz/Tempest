@@ -82,6 +82,15 @@ describe('seasons', () => {
   })
 })
 
+describe('signed values', () => {
+  it('never shows a negative zero', async () => {
+    const { signed } = await import('./insightCharts')
+    expect(signed(-0.04)).toBe('0.0')
+    expect(signed(-0.05)).toBe('−0.1')
+    expect(signed(1.25, 2)).toBe('+1.25')
+  })
+})
+
 describe('anomalies', () => {
   it('reports temperature as a difference and precipitation as percent of normal', () => {
     expect(temperatureAnomaly(12.5, 11)).toBe(1.5)

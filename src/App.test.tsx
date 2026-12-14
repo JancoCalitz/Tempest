@@ -101,7 +101,7 @@ describe('Sections', () => {
   it.each([
     ['#/forecasts', 'Choose a location'],
     ['#/lab', 'Choose a location'],
-    ['#/insights', 'No history loaded'],
+    ['#/insights', 'Choose a location'],
   ])('%s is full width with its empty state', async (hash, heading) => {
     render(<App />)
     await goTo(hash)

@@ -2,13 +2,14 @@ import type { GridPoint } from '../../types/history'
 import type { MonthlyNormal } from './climate'
 
 // 1991–2020 normals are costly to compute (30 years of daily data, about 800
-// Open-Meteo calls), so each ERA5 cell's result is kept in this browser.
+// Open-Meteo calls), so each place's result is kept in this browser, keyed
+// like saved places (to 0.01°).
 // They describe a fixed past period, so they never go stale.
 export const NORMALS_STORAGE_KEY = 'tempest.normals.v1'
 const MAX_CELLS = 24
 
 export interface StoredNormals {
-  /** ERA5 cell, as returned by the provider. */
+  /** ERA5 cell the provider chose for the place. */
   grid: GridPoint
   normals: MonthlyNormal[]
   /** The request that produced them. */
@@ -61,7 +62,7 @@ function readAll(storage: Pick<Storage, 'getItem'> | undefined): Record<string, 
   }
 }
 
-/** Normals saved for this cell, or null. Malformed entries are ignored. */
+/** Normals saved for this place, or null. Malformed entries are ignored. */
 export function loadNormals(
   cell: { lat: number; lon: number },
   storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage,
