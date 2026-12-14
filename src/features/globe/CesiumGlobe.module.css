@@ -32,14 +32,22 @@
   bottom: var(--credits-bottom, var(--space-4));
   z-index: var(--z-workspace-ui);
   max-width: min(32rem, calc(100% - 2 * var(--space-4)));
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  /* Required credits must stay legible over bright satellite imagery. */
+  background: rgb(10 13 18 / 0.8);
   font-size: var(--text-xs);
-  color: var(--text-3);
+  color: var(--text-2);
   pointer-events: auto;
+}
+
+.credits:empty {
+  display: none;
 }
 
 .credits :global(.cesium-credit-textContainer),
 .credits :global(.cesium-credit-expand-link) {
-  color: var(--text-3);
+  color: var(--text-2);
 }
 
 .credits a {
