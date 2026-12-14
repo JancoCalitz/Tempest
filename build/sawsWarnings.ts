@@ -3,9 +3,10 @@
  *
  * SAWS publishes its warnings as CAP 1.2 files listed in an RSS feed
  * (https://caps.weathersa.co.za/Home/RssFeed, marked "Public Domain"). The
- * feed sends no CORS header, so a browser on another site cannot read it;
- * a scheduled GitHub Actions run fetches it, keeps the warnings that have not
- * expired, and publishes them with the site as data/saws-warnings.json.
+ * feed sends no CORS header, so a browser on another site cannot read it.
+ * Two readers share this code: a Cloudflare Worker relay (relay/) that reads
+ * it when the app asks, and a GitHub Actions run that publishes a fallback
+ * copy with the site as data/saws-warnings.json.
  *
  * Pure functions only (no DOM, no imports): the CAP files are plain enough to
  * read with patterns, and anything that does not parse is dropped, never guessed.
@@ -162,39 +163,80 @@ export function current(alerts: SawsAlert[], now: Date): SawsAlert[] {
 
 type Fetch = (url: string) => Promise<{ ok: boolean; status: number; text(): Promise<string> }>
 
+/**
+ * Parsed warning files by link: an alert, or null for a file that holds none
+ * to show (a cancellation, a test, no area). SAWS never changes a published
+ * file, so a relay can keep these and fetch only new links.
+ */
+export type ParsedFiles = Map<string, SawsAlert | null>
+
+export interface GatherOptions {
+  /** Files already read; they are not fetched again. */
+  known?: ReadonlyMap<string, SawsAlert | null>
+  /** Most new files to fetch in one call; the rest wait for the next call. */
+  maxFetches?: number
+}
+
+export interface Gathered {
+  file: SawsWarningsFile
+  /** Every recent file read so far (known and new), for the next call. */
+  files: ParsedFiles
+  /** Whether any file was newly read. */
+  changed: boolean
+}
+
 /** Reads the feed and the recent warning files. Never throws: a failure is recorded in the file. */
-export async function gather(fetchText: Fetch, now = new Date()): Promise<SawsWarningsFile> {
+export async function gatherFiles(fetchText: Fetch, now = new Date(), options: GatherOptions = {}): Promise<Gathered> {
   const base = { version: 1 as const, feed: SAWS_FEED_URL, retrievedAt: now.toISOString() }
+  const files: ParsedFiles = new Map()
+  let changed = false
   try {
     const res = await fetchText(SAWS_FEED_URL)
     if (!res.ok) throw new Error(`the SAWS feed returned HTTP ${res.status}`)
     const items = parseFeed(await res.text())
     if (items.length === 0) throw new Error('the SAWS feed listed no warning files')
     const since = now.getTime() - LOOKBACK_DAYS * 86_400_000
-    const recent = items.filter((i) => i.published.getTime() >= since)
+    const recent = [...new Set(items.filter((i) => i.published.getTime() >= since).map((i) => i.link))]
 
-    const alerts: SawsAlert[] = []
+    const toFetch: string[] = []
+    for (const link of recent) {
+      if (options.known?.has(link)) files.set(link, options.known.get(link) ?? null)
+      else toFetch.push(link)
+    }
+    const batch = toFetch.slice(0, options.maxFetches ?? toFetch.length)
+    const waiting = toFetch.length - batch.length
+
     let failed = 0
     // A few at a time: polite to SAWS's server.
-    for (let i = 0; i < recent.length; i += 4) {
-      const batch = await Promise.all(
-        recent.slice(i, i + 4).map(async ({ link }) => {
+    for (let i = 0; i < batch.length; i += 4) {
+      await Promise.all(
+        batch.slice(i, i + 4).map(async (link) => {
           try {
             const r = await fetchText(link)
             if (!r.ok) throw new Error(String(r.status))
-            return parseCap(await r.text(), link)
+            files.set(link, parseCap(await r.text(), link))
+            changed = true
           } catch {
             failed++
-            return null
           }
         }),
       )
-      for (const a of batch) if (a) alerts.push(a)
     }
     // Missing files could hide a warning: say so rather than publish a partial list as complete.
     if (failed > 0) throw new Error(`${failed} of ${recent.length} SAWS warning files could not be read`)
-    return { ...base, status: 'ok', alerts: current(alerts, now) }
+    if (waiting > 0) throw new Error(`${waiting} SAWS warning files are still to be read; try again in a moment`)
+    const alerts = [...files.values()].filter((a): a is SawsAlert => a !== null)
+    return { file: { ...base, status: 'ok', alerts: current(alerts, now) }, files, changed }
   } catch (err) {
-    return { ...base, status: 'error', message: err instanceof Error ? err.message : String(err), alerts: [] }
+    return {
+      file: { ...base, status: 'error', message: err instanceof Error ? err.message : String(err), alerts: [] },
+      files,
+      changed,
+    }
   }
+}
+
+/** Reads the feed and every recent warning file (the scheduled GitHub copy). */
+export async function gather(fetchText: Fetch, now = new Date()): Promise<SawsWarningsFile> {
+  return (await gatherFiles(fetchText, now)).file
 }

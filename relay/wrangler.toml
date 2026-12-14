@@ -1,0 +1,10 @@
+# Tempest SAWS relay (Cloudflare Workers, free plan). Deploy: see README, "SAWS relay".
+name = "tempest-saws-relay"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# Parsed SAWS warning files, so only new ones are fetched. The id is not a secret.
+[[kv_namespaces]]
+binding = "SAWS"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"

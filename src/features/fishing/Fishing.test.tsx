@@ -97,7 +97,7 @@ async function setup(place = SIMONS_TOWN) {
   await userEvent.click(screen.getByRole('button', { name: 'pick' }))
 }
 
-const copy = (alerts: SawsCopy['alerts'] = []): SawsCopy => ({ retrievedAt: new Date(NOW), alerts })
+const copy = (alerts: SawsCopy['alerts'] = []): SawsCopy => ({ retrievedAt: new Date(NOW), alerts, via: 'copy' })
 /** A marine area around False Bay, like SAWS's "M_" zones. */
 const FALSE_BAY: number[][] = [
   [18.3, -34.0],

@@ -28,3 +28,8 @@ Thumbs.db
 
 # Local copy of SAWS warnings for npm run dev (npm run saws); CI writes its own
 public/data/
+
+# Cloudflare relay
+relay/node_modules/
+relay/.wrangler/
+relay/.dev.vars

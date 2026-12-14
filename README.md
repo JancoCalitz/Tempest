@@ -127,7 +127,7 @@ Tempest reads only feeds that are documented and free to reuse:
 - Alerts appear as issued. Tempest shows the service's event name, its own severity, certainty and urgency terms, the issue, onset and end times (in the location's timezone), the area, the full text and a link to the official page. Nothing is re-graded or translated; DWD text is German and is marked as such.
 - Each service confirms whether it covers the place. "No active warnings from …" appears only when a service that covers the place has none.
 - A warning whose own text mentions hail is tagged "Mentions hail". Tempest adds no hail judgement of its own here.
-- **SAWS:** its feed does not allow browser requests, so the deploy workflow also runs every 15 minutes, reads the feed and the warning files from the last 7 days, and publishes the warnings still in force with the site as `data/saws-warnings.json`. The app reads that copy. "Checked" shows when SAWS was read, not when the page loaded. GitHub can start scheduled runs late and pauses them after 60 days without repository activity, so a copy older than two hours, a failed check or a partly unreadable feed is reported as an error, never as "no warnings". SAWS marks re-issued warnings as "Update" without naming the one they replace, so where two warnings for the same event overlap in time at a place, the most recently issued one is shown. Under **Radar → Official warnings**, a switch outlines every SAWS warning area in force on the globe. Run `npm run saws` to make a local copy for `npm run dev`.
+- **SAWS:** its feed does not allow browser requests, so Tempest reads it through its own small relay, a Cloudflare Worker (see [SAWS relay](#saws-relay)), when a page needs warnings. The relay's answer is at most about two minutes old. If the relay is not set up or does not answer within 8 seconds, the app falls back to a copy: the deploy workflow also runs every 15 minutes (when GitHub starts it), reads the feed and the warning files from the last 7 days, and publishes the warnings still in force with the site as `data/saws-warnings.json`. "Checked" shows when SAWS was read, not when the page loaded. GitHub can start scheduled runs late and pauses them after 60 days without repository activity, so a copy older than two hours, a failed check or a partly unreadable feed is reported as an error, never as "no warnings". SAWS marks re-issued warnings as "Update" without naming the one they replace, so where two warnings for the same event overlap in time at a place, the most recently issued one is shown. Under **Radar → Official warnings**, a switch outlines every SAWS warning area in force on the globe. Run `npm run saws` to make a local copy for `npm run dev`.
 - Everywhere else, Tempest says no official feed is connected, notes that this does not mean there are no warnings, and links to the WMO list of national services. MeteoAlarm (Europe) and the WMO feeds do not allow browser requests either.
 - Answers are cached for 5 minutes. Alerts past their stated end time are hidden. DWD lookups can take around 10 seconds.
 
@@ -181,6 +181,22 @@ Hail risk is the **Significant Hail Parameter (SHIP)** from NOAA's Storm Predict
 - **Grid cell:** ERA5 is requested with Open-Meteo's default land-preferring cell. The plain nearest cell can be sea for a coastal place; for Cape Town it lies in False Bay and reads about 1.6 °C cooler in November.
 - **No forecast archive of its own:** Tempest has no server, and Open-Meteo's terms neither allow nor forbid storing responses, while its archive (from 2024) already records forecasts as issued.
 
+## SAWS relay
+
+`relay/` is a Cloudflare Worker on the free plan (no card needed: 100,000 requests a day). It shares the SAWS reading code with the GitHub copy (`build/sawsWarnings.ts`) and answers `GET /saws-warnings.json` with the same JSON.
+
+- It keeps its answer in Cloudflare's edge cache for 2 minutes (30 seconds after a failure), so SAWS is asked at most about once every 2 minutes per Cloudflare data centre.
+- SAWS never changes a published warning file, so the relay keeps parsed files in Workers KV and fetches only new ones. That keeps each request under the free plan's 50 subrequests. A long backlog is read over a few requests and reported as an error until it is complete.
+- Only Tempest's own origins get CORS access. The relay stores and logs nothing about visitors, and never receives a location: the app matches warning areas in the browser. Cloudflare sees visitors' IP addresses, as any web host does.
+- Its tests and type checks run with the rest of the project (`npm test`, `npm run typecheck`).
+
+Deploying it (once, from `relay/`):
+
+1. Create a free Cloudflare account and open **Workers & Pages** once, which asks you to pick a `workers.dev` subdomain.
+2. `npm install`, then `npx wrangler login` and approve in the browser.
+3. `npx wrangler kv namespace create SAWS` and put the id it prints in `wrangler.toml` (the id is not a secret).
+4. `npx wrangler deploy`, then set `SAWS_RELAY_URL` in `src/services/warnings.ts` to the printed URL plus `/saws-warnings.json`.
+
 ## Install and offline use
 
 Tempest has a web app manifest and a small service worker (written for this project, no library), so supporting browsers offer to install it.
@@ -193,7 +209,7 @@ Tempest has a web app manifest and a small service worker (written for this proj
 
 Tempest has no accounts, no server of its own and no analytics or tracking.
 
-- Your browser sends search text and selected coordinates directly to Open-Meteo for place search and weather data, and the coordinates to the US, Canadian or German weather service when Tempest checks warnings for a place they might cover. South African warnings come from Tempest's own copy, so no coordinates are sent for them. Those services see your IP address, as with any website.
+- Your browser sends search text and selected coordinates directly to Open-Meteo for place search and weather data, and the coordinates to the US, Canadian or German weather service when Tempest checks warnings for a place they might cover. South African warnings come from Tempest's own relay on Cloudflare (or its copy on GitHub Pages), which return every warning in force, so no coordinates are sent for them. Those services see your IP address, as with any website.
 - Globe imagery is loaded from Cesium ion when a token is configured. The rain-now and satellite layers load map tiles from LibreWXR for the area in view; your selected place is not sent.
 - Units, saved places, display settings, fishing limits and loaded climate normals are stored in this browser's localStorage only. Clearing site data removes them.
 
@@ -218,7 +234,7 @@ Not yet checked: Safari itself and real phones and tablets. WebKit is Safari's e
 
 - **Model data, not observations.** "Now" is the model's estimate for the grid point, not a station reading. Forecast layers are model fields on a 1° grid.
 - **Observed rain over southern Africa is a satellite estimate, not radar,** because no South African radar data is openly available. It comes from a free best-effort service (LibreWXR) that may slow down or stop.
-- **Official warnings for four countries only:** the US, Canada, Germany and South Africa. Elsewhere Tempest says no feed is connected and links to the national services. South African warnings come from a copy that GitHub refreshes every 15 minutes at best and often later, so they can lag SAWS.
+- **Official warnings for four countries only:** the US, Canada, Germany and South Africa. Elsewhere Tempest says no feed is connected and links to the national services. South African warnings come through Tempest's relay, at most a few minutes old; when the relay is down they come from a copy that GitHub refreshes every 15 minutes at best and often later.
 - **Open-Meteo free tier.** Non-commercial use only, up to 600 calls a minute and 10,000 a day per IP address. Forecast layers use about 121 calls per grid, and climate normals about 800 calls, once per place. Heavy use can hit the limits, and Tempest then shows the error.
 - **No forecast archive of its own.** Verification relies on Open-Meteo's archive, which starts in 2024 and compares with ERA5 reanalysis, not stations.
 - **Large globe download.** CesiumJS is about 1 MB gzipped, and Cesium's static files take 7.6 MB on the server. They load only when the globe is shown. The rest of the app is about 120 KB gzipped, plus about 190 KB for charts when first used.
