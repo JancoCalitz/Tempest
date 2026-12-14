@@ -29,6 +29,7 @@ import { Button } from '../../components/Button'
 import { MinusIcon, PlusIcon, ResetViewIcon } from '../../components/icons'
 import type { GeoPoint } from '../../utils/geo'
 import type { GlobeOverlay } from '../layers/overlay'
+import { QUALITY_SETTINGS, type GlobeQuality } from './globeQuality'
 import {
   MAX_HEIGHT,
   MIN_HEIGHT,
@@ -49,6 +50,8 @@ export interface CesiumGlobeProps {
   overlay?: GlobeOverlay | null
   /** Saved places, drawn as small neutral markers. */
   saved?: GeoPoint[]
+  /** Rendering detail; reduced suits weaker or battery-limited devices. */
+  quality?: GlobeQuality
 }
 
 const SIGNAL = Color.fromCssColorString('#e8a33d')
@@ -117,7 +120,7 @@ function naturalEarth() {
  */
 const NO_SAVED: GeoPoint[] = []
 
-export default function CesiumGlobe({ onImageryStatus, selected, onSelect, overlay = null, saved = NO_SAVED }: CesiumGlobeProps) {
+export default function CesiumGlobe({ onImageryStatus, selected, onSelect, overlay = null, saved = NO_SAVED, quality = 'standard' }: CesiumGlobeProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const creditsRef = useRef<HTMLDivElement>(null)
   const widgetRef = useRef<CesiumWidget | null>(null)
@@ -224,6 +227,21 @@ export default function CesiumGlobe({ onImageryStatus, selected, onSelect, overl
       if (!widget.isDestroyed()) widget.destroy()
     }
   }, [])
+
+  // Rendering detail can change at any time from the settings panel.
+  useEffect(() => {
+    const widget = widgetRef.current
+    if (!widget) return
+    const q = QUALITY_SETTINGS[quality]
+    const { scene } = widget
+    widget.resolutionScale = q.resolutionScale
+    scene.globe.maximumScreenSpaceError = q.maximumScreenSpaceError
+    scene.msaaSamples = q.msaaSamples
+    scene.globe.enableLighting = q.shading
+    scene.globe.showGroundAtmosphere = q.shading
+    if (scene.skyAtmosphere) scene.skyAtmosphere.show = q.shading
+    scene.requestRender()
+  }, [quality])
 
   // Redraw the layer whenever its data, valid time or opacity changes.
   useEffect(() => {

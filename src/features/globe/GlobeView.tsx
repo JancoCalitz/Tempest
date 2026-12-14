@@ -8,6 +8,7 @@ import { LayerKey } from '../layers/LayerKey'
 import { useLayers } from '../layers/layersContext'
 import { buildOverlay } from '../layers/overlay'
 import { imageryNote, type ImageryStatus } from './imagery'
+import { useGlobeQuality } from './globeQuality'
 import { hasWebGL } from './webgl'
 import styles from './GlobeView.module.css'
 
@@ -20,6 +21,7 @@ const CesiumGlobe = lazy(() => import('./CesiumGlobe'))
 export function GlobeView() {
   const [webgl] = useState(hasWebGL)
   const [imagery, setImagery] = useState<ImageryStatus>({ kind: 'loading' })
+  const quality = useGlobeQuality()
   const { selected, select } = useSelection()
   const { places } = useSavedPlaces()
   const selectPoint = useCallback((p: GeoPoint) => select({ ...p, origin: 'globe' }), [select])
@@ -52,7 +54,7 @@ export function GlobeView() {
           </WorkspaceMessage>
         }
       >
-        <CesiumGlobe onImageryStatus={setImagery} selected={selected} onSelect={selectPoint} overlay={overlay} saved={places} />
+        <CesiumGlobe onImageryStatus={setImagery} selected={selected} onSelect={selectPoint} overlay={overlay} saved={places} quality={quality} />
         <div className={styles.overlays}>
           {note && (
             <p className={styles.note} role="note">
