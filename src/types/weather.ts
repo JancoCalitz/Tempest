@@ -84,3 +84,41 @@ export interface Forecast {
   daily: DailyPoint[]
   source: DataSource
 }
+
+/** Variables sampled on the regional forecast grid. */
+export type GridVariable = 'temperature' | 'precipitation' | 'cloudCover'
+
+/** One grid sample: its requested point and the cell it stands for. */
+export interface GridCell {
+  lat: number
+  lon: number
+  west: number
+  south: number
+  east: number
+  north: number
+}
+
+export interface GeoBounds {
+  west: number
+  south: number
+  east: number
+  north: number
+}
+
+/**
+ * Model forecast sampled on a regular latitude/longitude grid. Each value is
+ * the provider's forecast for the cell's centre point, not an area average.
+ */
+export interface GridField {
+  /** Snapped centre the grid was built around (cache identity). */
+  centre: { lat: number; lon: number }
+  /** Degrees between neighbouring samples. */
+  spacing: number
+  bounds: GeoBounds
+  cells: GridCell[]
+  /** Valid times, hourly, starting at the current hour. */
+  times: Date[]
+  /** values[variable][timeIndex][cellIndex]; null where the provider had no value. */
+  values: Record<GridVariable, (number | null)[][]>
+  source: DataSource
+}

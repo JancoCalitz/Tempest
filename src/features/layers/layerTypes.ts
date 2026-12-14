@@ -1,3 +1,7 @@
+import type { GridVariable } from '../../types/weather'
+
+export type { GridVariable }
+
 /**
  * Layer contract. Every layer states what kind of data it is, where it comes
  * from and what it covers, so the UI can label it honestly. Observations,
@@ -12,8 +16,6 @@ export const DATA_KIND_LABEL: Record<DataKind, string> = {
   'model-forecast': 'Model forecast',
 }
 
-/** Variables sampled on the forecast grid. */
-export type GridVariable = 'temperature' | 'precipitation' | 'cloudCover'
 
 /** How a value is converted and formatted for the user's units. */
 export type Quantity = 'temperature' | 'precipitation' | 'percent'
