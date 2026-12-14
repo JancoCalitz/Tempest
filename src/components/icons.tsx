@@ -99,3 +99,23 @@ export function TempestMark({ size = 22 }: { size?: number }) {
     </svg>
   )
 }
+
+export const PlusIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M10 4.5v11M4.5 10h11" />
+  </Icon>
+)
+
+export const MinusIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M4.5 10h11" />
+  </Icon>
+)
+
+/** Reset view: a globe outline with a return arrow. */
+export const ResetViewIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M15.8 7.5A6.5 6.5 0 1 0 16.5 10" />
+    <path d="M16.2 3.8v3.9h-3.9" />
+  </Icon>
+)

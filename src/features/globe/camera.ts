@@ -19,3 +19,21 @@ export function prefersReducedMotion(): boolean {
 export function flightDuration(): number {
   return prefersReducedMotion() ? 0 : 1.2
 }
+
+/** Closest and farthest the camera may get (m above the ellipsoid). */
+export const MIN_HEIGHT = 25_000
+export const MAX_HEIGHT = 40_000_000
+
+/** Height after one zoom step (buttons and +/− keys), within the allowed range. */
+export function zoomStepHeight(height: number, direction: 'in' | 'out'): number {
+  const next = direction === 'in' ? height * 0.5 : height * 2
+  return Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, next))
+}
+
+/**
+ * Rotation per arrow-key press, in radians. Proportional to height so a key
+ * press moves the view by a similar on-screen distance at any zoom level.
+ */
+export function rotationStep(height: number): number {
+  return Math.min(0.3, Math.max(0.0005, (height / 6_371_000) * 0.08))
+}

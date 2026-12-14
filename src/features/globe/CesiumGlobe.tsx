@@ -1,6 +1,7 @@
 import './cesiumBase'
 import 'cesium/Build/Cesium/Widgets/CesiumWidget/CesiumWidget.css'
 import {
+  Cartesian2,
   Cartesian3,
   Cartographic,
   CesiumWidget,
@@ -16,9 +17,19 @@ import {
   buildModuleUrl,
   type PointPrimitive,
 } from 'cesium'
-import { useEffect, useRef } from 'react'
+import { useEffect, useId, useRef, type KeyboardEvent } from 'react'
+import { Button } from '../../components/Button'
+import { MinusIcon, PlusIcon, ResetViewIcon } from '../../components/icons'
 import type { GeoPoint } from '../../utils/geo'
-import { flightDuration, selectionHeight } from './camera'
+import {
+  MAX_HEIGHT,
+  MIN_HEIGHT,
+  flightDuration,
+  prefersReducedMotion,
+  rotationStep,
+  selectionHeight,
+  zoomStepHeight,
+} from './camera'
 import { readIonToken, type ImageryStatus } from './imagery'
 import styles from './CesiumGlobe.module.css'
 
@@ -88,8 +99,8 @@ export default function CesiumGlobe({ onImageryStatus, selected, onSelect }: Ces
     clock.currentTime = JulianDate.now()
 
     const controller = scene.screenSpaceCameraController
-    controller.minimumZoomDistance = 25_000
-    controller.maximumZoomDistance = 40_000_000
+    controller.minimumZoomDistance = MIN_HEIGHT
+    controller.maximumZoomDistance = MAX_HEIGHT
 
     camera.setView({ destination: HOME })
 
@@ -158,22 +169,120 @@ export default function CesiumGlobe({ onImageryStatus, selected, onSelect }: Ces
     }
     marker.position = Cartesian3.fromDegrees(selected.lon, selected.lat)
     marker.show = true
-    const height = widget.scene.globe.ellipsoid.cartesianToCartographic(widget.camera.positionWC)?.height
     widget.camera.flyTo({
-      destination: Cartesian3.fromDegrees(selected.lon, selected.lat, selectionHeight(height ?? 16_000_000)),
+      destination: Cartesian3.fromDegrees(
+        selected.lon,
+        selected.lat,
+        selectionHeight(widget.camera.positionCartographic.height),
+      ),
       duration: flightDuration(),
     })
     widget.scene.requestRender()
   }, [selected])
+
+  const zoom = (direction: 'in' | 'out') => {
+    const widget = widgetRef.current
+    if (!widget) return
+    const { camera } = widget
+    const here = camera.positionCartographic
+    camera.flyTo({
+      destination: Cartesian3.fromRadians(
+        here.longitude,
+        here.latitude,
+        zoomStepHeight(here.height, direction),
+      ),
+      orientation: { heading: camera.heading, pitch: camera.pitch, roll: camera.roll },
+      duration: prefersReducedMotion() ? 0 : 0.4,
+    })
+  }
+
+  const resetView = () => {
+    widgetRef.current?.camera.flyTo({ destination: HOME, duration: flightDuration() })
+  }
+
+  const rotate = (key: 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown') => {
+    const widget = widgetRef.current
+    if (!widget) return
+    const { camera } = widget
+    const step = rotationStep(camera.positionCartographic.height)
+    // Arrow keys pan the view: ArrowLeft brings the land to the west into view.
+    if (key === 'ArrowLeft') camera.rotateLeft(step)
+    if (key === 'ArrowRight') camera.rotateRight(step)
+    if (key === 'ArrowUp') camera.rotateDown(step)
+    if (key === 'ArrowDown') camera.rotateUp(step)
+    widget.scene.requestRender()
+  }
+
+  /** Keyboard equivalent of a click: select the point at the centre of the view. */
+  const selectCentre = () => {
+    const widget = widgetRef.current
+    if (!widget) return
+    const { canvas, globe } = widget.scene
+    const centre = new Cartesian2(canvas.clientWidth / 2, canvas.clientHeight / 2)
+    const hit = widget.camera.pickEllipsoid(centre, globe.ellipsoid)
+    if (!hit) return
+    const c = Cartographic.fromCartesian(hit)
+    onSelect({ lat: CesiumMath.toDegrees(c.latitude), lon: CesiumMath.toDegrees(c.longitude) })
+  }
+
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    switch (e.key) {
+      case 'ArrowLeft':
+      case 'ArrowRight':
+      case 'ArrowUp':
+      case 'ArrowDown':
+        rotate(e.key)
+        break
+      case '+':
+      case '=':
+        zoom('in')
+        break
+      case '-':
+      case '_':
+        zoom('out')
+        break
+      case 'Home':
+      case '0':
+        resetView()
+        break
+      case 'Enter':
+      case ' ':
+        selectCentre()
+        break
+      default:
+        return
+    }
+    e.preventDefault()
+  }
+
+  const helpId = useId()
 
   return (
     <div className={styles.root}>
       <div
         ref={containerRef}
         className={styles.canvas}
-        aria-label="Interactive globe. Drag to rotate, scroll or pinch to zoom, click to select a point."
         role="application"
+        aria-roledescription="globe"
+        aria-label="Interactive globe"
+        aria-describedby={helpId}
+        tabIndex={0}
+        onKeyDown={onKeyDown}
       />
+      <p id={helpId} className={styles.keyHelp}>
+        Arrow keys rotate · + and − zoom · Enter selects the centre · Home resets the view
+      </p>
+      <div className={styles.controls} role="group" aria-label="Globe view">
+        <Button icon variant="secondary" aria-label="Zoom in" onClick={() => zoom('in')}>
+          <PlusIcon />
+        </Button>
+        <Button icon variant="secondary" aria-label="Zoom out" onClick={() => zoom('out')}>
+          <MinusIcon />
+        </Button>
+        <Button icon variant="secondary" aria-label="Reset view" onClick={resetView}>
+          <ResetViewIcon />
+        </Button>
+      </div>
       <div ref={creditsRef} className={styles.credits} />
     </div>
   )
