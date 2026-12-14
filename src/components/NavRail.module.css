@@ -1,0 +1,94 @@
+.nav ul {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: var(--hit-min);
+  color: var(--text-2);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+
+.link:hover {
+  color: var(--text-1);
+}
+
+.link[aria-current='page'] {
+  color: var(--text-1);
+}
+
+/* Active marker: a signal-coloured rule, plus the weight/colour change. */
+.link[aria-current='page']::before {
+  content: '';
+  position: absolute;
+  background: var(--signal);
+}
+
+/* ---- Vertical rail ---- */
+.rail {
+  height: 100%;
+  padding-block: var(--space-3);
+  border-right: 1px solid var(--line);
+  background: var(--ink-1);
+}
+
+.rail ul {
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.rail .link {
+  padding-block: var(--space-3);
+}
+
+.rail .link[aria-current='page']::before {
+  inset: var(--space-2) auto var(--space-2) 0;
+  width: 2px;
+}
+
+/* Compact rail on tablet: icons only, label kept for screen readers. */
+@media (max-width: 63.99rem) {
+  .rail .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+/* ---- Bottom bar (mobile) ---- */
+.bar {
+  border-top: 1px solid var(--line);
+  background: var(--ink-1);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.bar ul {
+  justify-content: space-around;
+}
+
+.bar li {
+  flex: 1;
+}
+
+.bar .link {
+  height: var(--bottomnav-h);
+}
+
+.bar .link[aria-current='page']::before {
+  inset: 0 25% auto;
+  height: 2px;
+}

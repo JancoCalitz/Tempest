@@ -1,0 +1,16 @@
+.clock {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-1);
+  white-space: nowrap;
+}
+
+.date {
+  color: var(--text-2);
+}
+
+.clock abbr {
+  color: var(--text-3);
+  text-decoration: none;
+}
