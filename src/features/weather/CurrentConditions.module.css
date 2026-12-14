@@ -1,0 +1,72 @@
+.current {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.headline {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.temperature {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--text-1);
+  white-space: nowrap;
+}
+
+.unit {
+  margin-left: 2px;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-regular);
+  vertical-align: top;
+  color: var(--text-2);
+}
+
+.description {
+  font-size: var(--text-md);
+  color: var(--text-1);
+}
+
+.feels {
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+
+/* Two-column readings, separated by rhythm rather than boxes. */
+.details {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3) var(--space-4);
+  margin: 0;
+}
+
+.details div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.details dt {
+  font-size: var(--text-xs);
+  color: var(--text-3);
+}
+
+.details dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-1);
+}
+
+.meta {
+  font-size: var(--text-xs);
+  color: var(--text-3);
+}
