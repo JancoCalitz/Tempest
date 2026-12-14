@@ -1,8 +1,14 @@
-import type { GridLayer, LayerDefinition, LayerSource } from './layerTypes'
+import type { GridLayer, ImageLayer, LayerDefinition, LayerSource } from './layerTypes'
 
 const OPEN_METEO: LayerSource = {
   provider: 'Open-Meteo.com',
   url: 'https://open-meteo.com/',
+  licence: 'CC BY 4.0',
+}
+
+const LIBREWXR: LayerSource = {
+  provider: 'LibreWXR',
+  url: 'https://librewxr.net/',
   licence: 'CC BY 4.0',
 }
 
@@ -73,28 +79,67 @@ const CLOUD_COVER: GridLayer = {
   ],
 }
 
-export const LAYERS: LayerDefinition[] = [
-  {
-    id: 'radar',
-    name: 'Precipitation radar',
-    kind: 'observation',
-    status: 'planned',
-    reason: 'No radar provider connected',
-  },
-  {
-    id: 'satellite',
-    name: 'Satellite cloud',
-    kind: 'observation',
-    status: 'planned',
-    reason: 'No satellite provider connected',
-  },
-  PRECIPITATION,
-  CLOUD_COVER,
-  TEMPERATURE,
-]
+/**
+ * Rain-rate edges (mm/h) of LibreWXR's "Universal Blue" colour steps, which
+ * change every 5 dBZ from 10 dBZ. Converted with Marshall-Palmer (Z = 200 R^1.6),
+ * the relation LibreWXR uses for the satellite estimate, so they are approximate.
+ */
+const RAIN_RATE: ImageLayer = {
+  id: 'rain-now',
+  name: 'Rain now',
+  kind: 'observation',
+  status: 'imagery',
+  product: 'rain',
+  quantity: 'precipitationRate',
+  valueNote:
+    'Where rain is falling, every 10 minutes for the last two hours, then a one-hour nowcast. Ground radar where a country shares it; elsewhere, including southern Africa, NOAA’s satellite rain estimate (RRQPE).',
+  source: LIBREWXR,
+  groups: [
+    { label: 'Light', min: null, max: 1.3 },
+    { label: 'Moderate', min: 1.3, max: 5.6 },
+    { label: 'Heavy', min: 5.6, max: 24 },
+    { label: 'Very heavy', min: 24, max: 100 },
+    { label: 'Extreme', min: 100, max: null },
+  ],
+  scale: [
+    { min: null, max: 0.15, color: '#cec087' },
+    { min: 0.15, max: 0.3, color: '#88ddee' },
+    { min: 0.3, max: 0.6, color: '#0099cc' },
+    { min: 0.6, max: 1.3, color: '#0077aa' },
+    { min: 1.3, max: 2.7, color: '#005588' },
+    { min: 2.7, max: 5.6, color: '#ffee00' },
+    { min: 5.6, max: 12, color: '#ffaa00' },
+    { min: 12, max: 24, color: '#ff7700' },
+    { min: 24, max: 49, color: '#ff4400' },
+    { min: 49, max: 100, color: '#ee0000' },
+    { min: 100, max: 200, color: '#990000' },
+    { min: 200, max: null, color: '#ff77ff' },
+  ],
+}
+
+const SATELLITE: ImageLayer = {
+  id: 'satellite',
+  name: 'Satellite cloud',
+  kind: 'observation',
+  status: 'imagery',
+  product: 'satellite',
+  quantity: null,
+  scale: null,
+  valueNote:
+    'Hourly picture from weather satellites (NOAA GMGSI mosaic of GOES, Meteosat and Himawari): visible light by day, infrared cloud tops at night.',
+  source: LIBREWXR,
+}
+
+export const LAYERS: LayerDefinition[] = [RAIN_RATE, SATELLITE, PRECIPITATION, CLOUD_COVER, TEMPERATURE]
 
 export const GRID_LAYERS: GridLayer[] = LAYERS.filter((l): l is GridLayer => l.status === 'available')
 
 export function gridLayer(id: string | null): GridLayer | null {
   return GRID_LAYERS.find((l) => l.id === id) ?? null
+}
+
+export const IMAGE_LAYERS: ImageLayer[] = LAYERS.filter((l): l is ImageLayer => l.status === 'imagery')
+
+export function imageLayer(id: string | null): ImageLayer | null {
+  return IMAGE_LAYERS.find((l) => l.id === id) ?? null
 }

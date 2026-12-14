@@ -64,3 +64,15 @@
   font-size: var(--text-xs);
   color: var(--text-3);
 }
+
+/* Matches LibreWXR's lightning dots: cream fill, dark rim. */
+.dot {
+  display: inline-block;
+  width: 0.625rem;
+  height: 0.625rem;
+  margin-right: var(--space-1);
+  border: 1px solid #3a2a10;
+  border-radius: 50%;
+  background: #fde9b8;
+  vertical-align: -1px;
+}

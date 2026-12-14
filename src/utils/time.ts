@@ -79,3 +79,12 @@ export function formatLead(valid: Date, now: Date): string {
   const rest = h % 24
   return rest === 0 ? `${sign}${h / 24} d` : `${sign}${Math.floor(h / 24)} d ${rest} h`
 }
+
+/** Minutes from now for frames 10 minutes apart: "Now", "20 min ago", "+30 min", "1 h 10 min ago". */
+export function formatFrameOffset(time: Date, now: Date): string {
+  const minutes = Math.round((time.getTime() - now.getTime()) / 60_000)
+  if (Math.abs(minutes) < 5) return 'Now'
+  const m = Math.abs(minutes)
+  const span = m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`
+  return minutes < 0 ? `${span} ago` : `+${span}`
+}

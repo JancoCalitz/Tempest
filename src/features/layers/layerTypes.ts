@@ -18,7 +18,7 @@ export const DATA_KIND_LABEL: Record<DataKind, string> = {
 
 
 /** How a value is converted and formatted for the user's units. */
-export type Quantity = 'temperature' | 'precipitation' | 'percent'
+export type Quantity = 'temperature' | 'precipitation' | 'precipitationRate' | 'percent'
 
 /**
  * One band of a stepped colour scale, in the provider's units (°C, mm, %).
@@ -55,10 +55,27 @@ export interface GridLayer extends LayerBase {
   source: LayerSource
 }
 
+/**
+ * A layer of ready-made image tiles from an imagery provider: observed frames
+ * (and, for rain, nowcast frames) stepped through on the timeline.
+ */
+export interface ImageLayer extends LayerBase {
+  status: 'imagery'
+  product: 'rain' | 'satellite'
+  /** What the image shows and how it was made. */
+  valueNote: string
+  /** Colour key, when the colours encode values; satellite pictures have none. */
+  scale: ScaleBand[] | null
+  /** Named ranges for a short key on the globe; each covers whole bands of the scale. */
+  groups?: { label: string; min: number | null; max: number | null }[]
+  quantity: Quantity | null
+  source: LayerSource
+}
+
 /** A layer that is planned but has no connected data source. */
 export interface PlannedLayer extends LayerBase {
   status: 'planned'
   reason: string
 }
 
-export type LayerDefinition = GridLayer | PlannedLayer
+export type LayerDefinition = GridLayer | ImageLayer | PlannedLayer

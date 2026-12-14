@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { IMPERIAL, METRIC } from '../../utils/units'
-import { GRID_LAYERS, LAYERS, gridLayer } from './layerCatalog'
+import { GRID_LAYERS, IMAGE_LAYERS, LAYERS, gridLayer } from './layerCatalog'
 import { bandIndex, bandLabel, formatEdge } from './scale'
 
 const temperature = gridLayer('temperature')!
@@ -14,15 +14,14 @@ describe('layer catalogue', () => {
     }
   })
 
-  it('lists observed layers as planned, never as available', () => {
+  it('only offers observed layers as provider imagery, never from the forecast grid', () => {
     const observed = LAYERS.filter((l) => l.kind === 'observation')
-    expect(observed.length).toBeGreaterThan(0)
-    expect(observed.every((l) => l.status === 'planned')).toBe(true)
+    expect(observed.map((l) => l.id)).toEqual(['rain-now', 'satellite'])
+    expect(observed.every((l) => l.status === 'imagery' && l.source.provider === 'LibreWXR')).toBe(true)
   })
 
   it('has contiguous scales with no gaps or overlaps', () => {
-    for (const layer of GRID_LAYERS) {
-      const { scale } = layer
+    for (const scale of [...GRID_LAYERS.map((l) => l.scale), ...IMAGE_LAYERS.flatMap((l) => (l.scale ? [l.scale] : []))]) {
       expect(scale[0].min).toBeNull()
       expect(scale.at(-1)!.max).toBeNull()
       for (let i = 1; i < scale.length; i++) expect(scale[i].min).toBe(scale[i - 1].max)

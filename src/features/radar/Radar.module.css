@@ -169,3 +169,27 @@
   line-height: var(--leading-body);
   color: var(--text-2);
 }
+
+.choiceName {
+  flex: 1;
+}
+
+.choiceKind {
+  font-size: var(--text-xs);
+  color: var(--text-3);
+}
+
+.source {
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: var(--leading-body);
+  color: var(--text-3);
+}
+
+.source a {
+  color: var(--text-2);
+}
+
+.source a:hover {
+  color: var(--text-1);
+}

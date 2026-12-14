@@ -1,36 +1,52 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useSelection } from '../../app/selectionContext'
+import { fetchImageFrames, latestObserved, type ImageFrames } from '../../services/librewxr'
 import { WeatherServiceError, fetchGrid, gridCentre } from '../../services/openMeteo'
 import type { GridField } from '../../types/weather'
-import { gridLayer } from './layerCatalog'
+import { gridLayer, imageLayer } from './layerCatalog'
 import {
   LayersContext,
   OPACITY_DEFAULT,
   OPACITY_MIN,
   type GridState,
+  type ImageryState,
   type LayersValue,
   type PlaybackSpeed,
+  type TimelineStep,
 } from './layersContext'
 
 const IDLE: GridState = { status: 'idle' }
 const LOADING: GridState = { status: 'loading' }
 
+/** How often the frame list is reloaded while an image layer is on (new frames every 10 min). */
+export const IMAGERY_REFRESH_MS = 5 * 60_000
+
+function failure(err: unknown, fallback: string): { message: string; retryAfter?: number } {
+  return err instanceof WeatherServiceError ? { message: err.message, retryAfter: err.retryAfter } : { message: fallback }
+}
+
 /**
- * Layer and timeline state. The grid is only requested while a layer is on
- * and a place is selected: each grid costs ~120 Open-Meteo calls.
+ * Layer and timeline state. The grid is only requested while a forecast layer
+ * is on and a place is selected (each grid costs ~120 Open-Meteo calls); the
+ * imagery frame list only while an image layer is on.
  */
 export function LayersProvider({ children }: { children: ReactNode }) {
   const { selected } = useSelection()
-  const [activeId, setActiveId] = useState<string | null>(null)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
   const [opacity, setOpacityState] = useState(OPACITY_DEFAULT)
+  const [lightning, setLightning] = useState(true)
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState<{ key: string; state: GridState } | null>(null)
-  // The chosen valid time (ms), not an index, so it survives a grid refresh.
+  const [frames, setFrames] = useState<{ data: ImageFrames | null; error?: { message: string; retryAfter?: number } }>({
+    data: null,
+  })
+  // The chosen time (ms), not an index, so it survives a refresh; null follows the default.
   const [validTime, setValidTime] = useState<number | null>(null)
   const [playing, setPlayingState] = useState(false)
   const [speed, setSpeed] = useState<PlaybackSpeed>(1)
 
-  const active = gridLayer(activeId)
+  const active = gridLayer(selectedId)
+  const image = imageLayer(selectedId)
   const centre = selected ? gridCentre(selected.lat, selected.lon) : null
   const key = active && centre ? `${centre.lat},${centre.lon}#${attempt}` : null
 
@@ -41,74 +57,134 @@ export function LayersProvider({ children }: { children: ReactNode }) {
       (field) => setResult({ key, state: { status: 'ready', field } }),
       (err: unknown) => {
         if (controller.signal.aborted) return
-        const state: GridState =
-          err instanceof WeatherServiceError
-            ? { status: 'error', message: err.message, retryAfter: err.retryAfter }
-            : { status: 'error', message: 'The forecast grid could not be loaded.' }
-        setResult({ key, state })
+        setResult({ key, state: { status: 'error', ...failure(err, 'The forecast grid could not be loaded.') } })
       },
     )
     return () => controller.abort()
   }, [key, selected])
 
+  // Image frames: load when an image layer is chosen, then reload on a timer.
+  const wantFrames = image !== null
+  useEffect(() => {
+    if (!wantFrames) return
+    let controller = new AbortController()
+    const load = () => {
+      controller.abort()
+      controller = new AbortController()
+      const { signal } = controller
+      fetchImageFrames(signal).then(
+        (data) => setFrames({ data }),
+        (err: unknown) => {
+          if (signal.aborted) return
+          // Keep the last good frames (labelled with their time) rather than blanking the layer.
+          setFrames((prev) => ({ data: prev.data, error: failure(err, 'The rain and satellite frames could not be loaded.') }))
+        },
+      )
+    }
+    load()
+    const id = window.setInterval(load, IMAGERY_REFRESH_MS)
+    return () => {
+      window.clearInterval(id)
+      controller.abort()
+    }
+  }, [wantFrames, attempt])
+
   const grid: GridState = !key ? IDLE : result?.key === key ? result.state : LOADING
   const field: GridField | null = grid.status === 'ready' ? grid.field : null
-  const count = field?.times.length ?? 0
-  const found = field && validTime !== null ? field.times.findIndex((t) => t.getTime() === validTime) : -1
-  const timeIndex = found >= 0 ? found : 0
+
+  const imagery = useMemo<ImageryState>(() => {
+    if (!image) return { status: 'idle' }
+    const list = frames.data ? frames.data[image.product] : null
+    if (list && list.length > 0 && frames.data) {
+      return { status: 'ready', frames: list, retrievedAt: frames.data.retrievedAt, refreshError: frames.error?.message }
+    }
+    if (frames.error) return { status: 'error', ...frames.error }
+    if (list) return { status: 'error', message: 'LibreWXR has no frames for this layer right now.' }
+    return { status: 'loading' }
+  }, [image, frames])
+
+  const steps = useMemo<TimelineStep[]>(() => {
+    if (image) {
+      return imagery.status === 'ready'
+        ? imagery.frames.map((f) => ({ time: f.time, kind: f.kind === 'nowcast' ? 'nowcast' : 'observation' }))
+        : []
+    }
+    return active && field ? field.times.map((time) => ({ time, kind: active.kind })) : []
+  }, [image, imagery, active, field])
+
+  const count = steps.length
+  const found = validTime !== null ? steps.findIndex((s) => s.time.getTime() === validTime) : -1
+  // Default: the newest observation for imagery, the current hour for forecasts.
+  const fallback = image && imagery.status === 'ready' ? Math.max(0, latestObserved(imagery.frames)) : 0
+  const timeIndex = found >= 0 ? found : fallback
   // Playback only runs over loaded data.
   const isPlaying = playing && count > 1
 
   const setTimeIndex = useCallback(
     (index: number) => {
-      if (!field) return
-      const i = Math.max(0, Math.min(field.times.length - 1, Math.round(index)))
-      setValidTime(field.times[i].getTime())
+      if (steps.length === 0) return
+      const i = Math.max(0, Math.min(steps.length - 1, Math.round(index)))
+      setValidTime(steps[i].time.getTime())
     },
-    [field],
+    [steps],
   )
 
   const setPlaying = useCallback(
     (next: boolean) => {
       // Play from the start when at the end, like any media control.
-      if (next && field && timeIndex >= field.times.length - 1) setValidTime(field.times[0].getTime())
+      if (next && steps.length > 0 && timeIndex >= steps.length - 1) setValidTime(steps[0].time.getTime())
       setPlayingState(next)
     },
-    [field, timeIndex],
+    [steps, timeIndex],
   )
 
   useEffect(() => {
-    if (!isPlaying || !field) return
+    if (!isPlaying || steps.length === 0) return
     const id = window.setInterval(() => {
       setValidTime((current) => {
-        const i = current === null ? 0 : field.times.findIndex((t) => t.getTime() === current)
+        const i = current === null ? fallback : steps.findIndex((s) => s.time.getTime() === current)
         const next = i + 1
-        if (next >= field.times.length) {
+        if (next >= steps.length) {
           setPlayingState(false)
           return current
         }
-        return field.times[next].getTime()
+        return steps[next].time.getTime()
       })
     }, 1000 / speed)
     return () => window.clearInterval(id)
-  }, [isPlaying, field, speed])
+  }, [isPlaying, steps, speed, fallback])
 
-  const setActive = useCallback((id: string | null) => {
-    setActiveId(id)
-    if (id === null) setPlayingState(false)
-  }, [])
+  const setActive = useCallback(
+    (id: string | null) => {
+      // A different kind of layer has a different time axis: start from its default.
+      const kind = (x: string | null) => (imageLayer(x) ? 'image' : gridLayer(x) ? 'grid' : null)
+      if (kind(selectedId) !== kind(id)) {
+        setValidTime(null)
+        setPlayingState(false)
+      }
+      setSelectedId(id)
+      if (id === null) setPlayingState(false)
+    },
+    [selectedId],
+  )
 
   const setOpacity = useCallback((o: number) => setOpacityState(Math.max(OPACITY_MIN, Math.min(1, o))), [])
   const retry = useCallback(() => setAttempt((n) => n + 1), [])
 
   const value = useMemo<LayersValue>(
     () => ({
-      active,
+      selectedId,
       setActive,
+      active,
+      image,
       opacity,
       setOpacity,
       grid,
+      imagery,
+      lightning,
+      setLightning,
       retry,
+      steps,
       timeIndex,
       setTimeIndex,
       playing: isPlaying,
@@ -116,7 +192,7 @@ export function LayersProvider({ children }: { children: ReactNode }) {
       speed,
       setSpeed,
     }),
-    [active, setActive, opacity, setOpacity, grid, retry, timeIndex, setTimeIndex, isPlaying, setPlaying, speed],
+    [selectedId, setActive, active, image, opacity, setOpacity, grid, imagery, lightning, retry, steps, timeIndex, setTimeIndex, isPlaying, setPlaying, speed],
   )
 
   return <LayersContext value={value}>{children}</LayersContext>
