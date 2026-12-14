@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { Route } from './app/routes'
 import { SelectionProvider } from './app/selection'
+import { UnitsProvider } from './app/units'
 import { useHashRoute } from './app/useHashRoute'
 import { useLayout } from './app/useLayout'
 import { AppShell } from './components/AppShell'
@@ -36,9 +37,11 @@ const SECTIONS: Record<Route, SectionConfig> = {
 
 export default function App() {
   return (
-    <SelectionProvider>
-      <Tempest />
-    </SelectionProvider>
+    <UnitsProvider>
+      <SelectionProvider>
+        <Tempest />
+      </SelectionProvider>
+    </UnitsProvider>
   )
 }
 
