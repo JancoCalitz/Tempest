@@ -10,5 +10,9 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     css: { modules: { classNameStrategy: 'non-scoped' } },
+    // Vitest 5's persistent module cache intermittently breaks the setup file's
+    // afterEach ("failed to find the current suite") after edits. The suite is
+    // small, so correctness beats the cache.
+    fsModuleCache: false,
   },
 })
