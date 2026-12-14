@@ -2,6 +2,7 @@
   /* Full height leaves the floating search visible above the sheet. */
   --sheet-full: calc(100% - var(--space-8) - var(--space-5));
   /* Below the workspace centre, where the globe puts the selected place. */
+  --sheet-half: min(40vh, 24rem);
   --sheet-half: min(40dvh, 24rem);
 
   grid-area: work;
