@@ -98,6 +98,35 @@ What these layers are, and are not:
 - Regional "seamless" blends and GEM are left out. The blends change source by location, so no single run time describes them, and GEM's metadata currently reports a run months old.
 - One Lab request covers all six models (about 2 Open-Meteo calls) and is cached for 10 minutes.
 
+## Official warnings and model signals
+
+Tempest keeps two things apart: **official warnings**, issued by national meteorological services, and **model signals**, which Tempest calculates from forecasts. They are in separate sections with separate headings, and model signals are always marked "not warnings". Tempest is not a warning authority; always follow official warnings and local emergency guidance.
+
+### Official warnings (Explore panel and Forecasts → This place)
+
+Tempest reads only feeds that are documented, free to reuse and readable directly from a browser:
+
+| Service | Coverage | Feed | Licence |
+|---|---|---|---|
+| US National Weather Service | United States and territories | [api.weather.gov](https://www.weather.gov/documentation/services-web-api) | Public domain |
+| Environment and Climate Change Canada | Canada, by public forecast region | [GeoMet OGC API](https://api.weather.gc.ca/) `weather-alerts` | Open Government Licence – Canada |
+| Deutscher Wetterdienst | Germany, by municipality | [DWD GeoServer](https://maps.dwd.de/) WFS | GeoNutzV, "Quelle: Deutscher Wetterdienst" |
+
+- Alerts appear as issued. Tempest shows the service's event name, its own severity, certainty and urgency terms, the issue, onset and end times (in the location's timezone), the area, the full text and a link to the official page. Nothing is re-graded or translated; DWD text is German and is marked as such.
+- Each service confirms whether it covers the place. "No active warnings from …" appears only when a service that covers the place has none.
+- Everywhere else, Tempest says no official feed is connected, notes that this does not mean there are no warnings, and links to the WMO list of national services. MeteoAlarm (Europe), the South African Weather Service and the WMO feeds do not allow browser requests, so a static site cannot read them without a server.
+- Answers are cached for 5 minutes. Alerts past their stated end time are hidden. DWD lookups can take around 10 seconds.
+
+### Model signals (Forecasts → This place)
+
+Three stated rules, applied to the next 72 hours of the Open-Meteo forecast:
+
+- **Thunderstorm in the model:** hours whose weather code is a thunderstorm (WMO 95, 96 or 99), with the highest CAPE (instability) as context. Most models infer thunderstorms from instability, not a storm forecast.
+- **Heavy rain rate:** hours with more than 7.6 mm of precipitation, the AMS Glossary definition of heavy rain.
+- **Gale-force wind:** hours with a mean wind of 34 knots (63 km/h) or more, Beaufort force 8. The strongest gust is shown for context.
+
+A signal does not mean an event will happen, and no signal does not rule one out. Hours without data are counted and reported, never treated as calm. **There is no hail indicator**: Open-Meteo reports hail (codes 96 and 99) only from models with an explicit hail forecast, such as DWD ICON over central Europe, so most places have no reliable hail data.
+
 ## Deployment
 
 Pushes to `main` run `.github/workflows/deploy.yml`, which type-checks, lints, tests, builds and publishes `dist/` to GitHub Pages at <https://jancocalitz.github.io/Tempest/>.
