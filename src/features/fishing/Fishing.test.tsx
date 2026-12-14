@@ -65,6 +65,7 @@ function marine(o: Partial<MarineForecast> = {}): MarineForecast {
     windPoint: { lat: -34.2, lon: 18.45 },
     distanceKm: 3,
     hours: Array.from({ length: 48 }, (_, i) => hour(i, i >= 10 && i < 13 ? { wind: 40, gusts: 55 } : {})),
+    offshore: [],
     source: { provider: 'Open-Meteo', url: 'https://open-meteo.com/', retrievedAt: new Date(NOW) },
     ...o,
   }
@@ -230,6 +231,29 @@ describe('Fishing page', () => {
     const hours = await screen.findByRole('region', { name: /Next \d+ hours/ })
     expect(within(hours).getByText(/No stretch of two or more hours/)).toBeInTheDocument()
     expect(within(hours).getByRole('button', { name: 'Today 08:00: Cannot check: data missing' })).toBeInTheDocument()
+  })
+
+  it('checks waves against the roughest open sea within the chosen distance', async () => {
+    const ring = (ringKm: number, height: number) => ({
+      ringKm,
+      bearing: 180,
+      point: { lat: -34.6, lon: 18.4 },
+      waveHeight: Array.from({ length: 48 }, () => height),
+      wavePeriod: Array.from({ length: 48 }, () => 9),
+      waveDirection: Array.from({ length: 48 }, () => 200),
+    })
+    // Calm at the coast, 1.4 m 20 km out, 1.8 m 40 km out.
+    api.fetchMarine.mockResolvedValue(marine({ offshore: [ring(10, 1.1), ring(20, 1.4), ring(40, 1.8)] }))
+    await setup()
+    const hours = await screen.findByRole('region', { name: /Next \d+ hours/ })
+    // Default 20 km: 1.4 m is within 1.5 m.
+    expect(within(hours).getByText(/Within your limits:/)).toHaveTextContent('Today 06:00–10:00 (4 h)')
+    expect(within(hours).getAllByText('1.4 m · 9 s from SSW').length).toBeGreaterThan(0)
+    const limits = screen.getByRole('region', { name: 'Your limits' })
+    await userEvent.selectOptions(within(limits).getByLabelText('How far out you go'), '40 km')
+    expect(within(hours).getByText(/No stretch of two or more hours/)).toBeInTheDocument()
+    await userEvent.click(within(hours).getByRole('button', { name: 'Today 08:00: Outside your limits' }))
+    expect(within(hours).getAllByText('Waves 1.8 m within 40 km out, above your 1.5 m').length).toBeGreaterThan(0)
   })
 
   it('shows approximate tides with the official tables linked', async () => {

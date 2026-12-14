@@ -1,4 +1,4 @@
-import type { MarineHour } from '../../types/marine'
+import type { MarineHour, OffshoreSample } from '../../types/marine'
 import type { OfficialAlert } from '../../types/warnings'
 import type { DailyPoint } from '../../types/weather'
 import { browserStorage } from '../../utils/storage'
@@ -18,10 +18,15 @@ export interface FishingLimits {
   minPeriod: number
   /** Count only hours between sunrise and sunset. */
   daylightOnly: boolean
+  /** How far out the boat goes, km: waves are checked out to here. */
+  rangeKm: RangeKm
 }
 
+export const RANGES_KM = [10, 20, 40] as const
+export type RangeKm = (typeof RANGES_KM)[number]
+
 /** Starting points for a small offshore boat, to be changed by the user. */
-export const DEFAULT_LIMITS: FishingLimits = { wind: 25, gusts: 35, waveHeight: 1.5, minPeriod: 6, daylightOnly: true }
+export const DEFAULT_LIMITS: FishingLimits = { wind: 25, gusts: 35, waveHeight: 1.5, minPeriod: 6, daylightOnly: true, rangeKm: 20 }
 
 /** Accepted ranges, in canonical units. */
 export const LIMIT_RANGES = {
@@ -50,6 +55,7 @@ export function loadLimits(storage: Pick<Storage, 'getItem'> | undefined = brows
       waveHeight: pick('waveHeight'),
       minPeriod: pick('minPeriod'),
       daylightOnly: typeof r.daylightOnly === 'boolean' ? r.daylightOnly : DEFAULT_LIMITS.daylightOnly,
+      rangeKm: (RANGES_KM as readonly unknown[]).includes(r.rangeKm) ? (r.rangeKm as RangeKm) : DEFAULT_LIMITS.rangeKm,
     }
   } catch {
     return DEFAULT_LIMITS
@@ -91,12 +97,42 @@ export function isDaylight(time: Date, days: DailyPoint[]): boolean | null {
   return t >= day.sunrise.getTime() && t < day.sunset.getTime()
 }
 
+// ------------------------------------------------------------ open sea
+
+/** The roughest open-sea point within range for one hour. */
+export interface OpenSea {
+  waveHeight: number
+  wavePeriod: number | null
+  waveDirection: number | null
+  ringKm: number
+  bearing: number
+}
+
+/**
+ * Highest waves within `rangeKm` at hour `i`. 'none' when no sea point lies
+ * within range (a sheltered inlet, say), 'missing' when there are sea points
+ * but none has a value this hour.
+ */
+export function openSea(offshore: OffshoreSample[], i: number, rangeKm: number): OpenSea | 'none' | 'missing' {
+  const near = offshore.filter((o) => o.ringKm <= rangeKm)
+  if (near.length === 0) return 'none'
+  let best: OpenSea | null = null
+  for (const o of near) {
+    const h = o.waveHeight[i]
+    if (h === null || h === undefined) continue
+    if (!best || h > best.waveHeight) {
+      best = { waveHeight: h, wavePeriod: o.wavePeriod[i] ?? null, waveDirection: o.waveDirection[i] ?? null, ringKm: o.ringKm, bearing: o.bearing }
+    }
+  }
+  return best ?? 'missing'
+}
+
 // ---------------------------------------------------------- evaluation
 
 export type Reason =
   | { kind: 'warning'; event: string }
-  | { kind: 'wind' | 'gusts' | 'waves'; value: number; limit: number }
-  | { kind: 'period'; value: number; limit: number }
+  | { kind: 'wind' | 'gusts'; value: number; limit: number }
+  | { kind: 'waves' | 'period'; value: number; limit: number; where: 'coast' | 'offshore' }
   | { kind: 'dark' }
 
 export type HourStatus = 'within' | 'outside' | 'warning' | 'unknown'
@@ -107,11 +143,19 @@ export interface HourCheck {
   /** Why the hour is outside the limits (or under a warning). */
   reasons: Reason[]
   /** What could not be checked because the model sent no value. */
-  missing: ('wind' | 'gusts' | 'waves' | 'period' | 'daylight')[]
+  missing: ('wind' | 'gusts' | 'waves' | 'period' | 'offshore' | 'daylight')[]
   daylight: boolean | null
+  /** Roughest open sea within range, or why there is none. */
+  open: OpenSea | 'none' | 'missing'
 }
 
-export function checkHour(hour: MarineHour, limits: FishingLimits, days: DailyPoint[], warnings: OfficialAlert[]): HourCheck {
+export function checkHour(
+  hour: MarineHour,
+  limits: FishingLimits,
+  days: DailyPoint[],
+  warnings: OfficialAlert[],
+  open: OpenSea | 'none' | 'missing' = 'none',
+): HourCheck {
   const reasons: Reason[] = []
   const missing: HourCheck['missing'] = []
   const daylight = isDaylight(hour.time, days)
@@ -119,16 +163,26 @@ export function checkHour(hour: MarineHour, limits: FishingLimits, days: DailyPo
   const active = warnings.filter((w) => isMarineWarning(w) && inForce(w, hour.time))
   for (const w of active) reasons.push({ kind: 'warning', event: w.event })
 
-  const over = (kind: 'wind' | 'gusts' | 'waves', value: number | null, limit: number) => {
+  const over = (kind: 'wind' | 'gusts', value: number | null, limit: number) => {
     if (value === null) missing.push(kind)
     else if (value > limit) reasons.push({ kind, value, limit })
   }
   over('wind', hour.wind, limits.wind)
   over('gusts', hour.gusts, limits.gusts)
-  over('waves', hour.waveHeight, limits.waveHeight)
+
+  // Waves: at the coastal cell and the roughest open sea within range; either can break a limit.
+  if (hour.waveHeight === null) missing.push('waves')
+  if (open === 'missing') missing.push('offshore')
+  const seas: { where: 'coast' | 'offshore'; height: number | null; period: number | null }[] = [
+    { where: 'coast', height: hour.waveHeight, period: hour.wavePeriod },
+    ...(typeof open === 'object' ? [{ where: 'offshore' as const, height: open.waveHeight, period: open.wavePeriod }] : []),
+  ]
+  const worst = seas.filter((x) => x.height !== null && x.height > limits.waveHeight).sort((a, b) => b.height! - a.height!)[0]
+  if (worst) reasons.push({ kind: 'waves', value: worst.height!, limit: limits.waveHeight, where: worst.where })
   if (limits.minPeriod > 0) {
     if (hour.wavePeriod === null) missing.push('period')
-    else if (hour.wavePeriod < limits.minPeriod) reasons.push({ kind: 'period', value: hour.wavePeriod, limit: limits.minPeriod })
+    const short = seas.filter((x) => x.period !== null && x.period < limits.minPeriod).sort((a, b) => a.period! - b.period!)[0]
+    if (short) reasons.push({ kind: 'period', value: short.period!, limit: limits.minPeriod, where: short.where })
   }
   if (limits.daylightOnly) {
     if (daylight === null) missing.push('daylight')
@@ -144,7 +198,7 @@ export function checkHour(hour: MarineHour, limits: FishingLimits, days: DailyPo
       : missing.length
         ? 'unknown'
         : 'within'
-  return { hour, status, reasons, missing, daylight }
+  return { hour, status, reasons, missing, daylight, open }
 }
 
 export interface FishingWindow {

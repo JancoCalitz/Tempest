@@ -33,6 +33,22 @@ export interface MarineHour {
   weatherCode: number | null
 }
 
+/**
+ * Waves at one open-sea point around the chosen spot, aligned with
+ * MarineForecast.hours. A boat goes out past the coastal cell, where a bay or
+ * headland can make the sea look calmer than it is offshore.
+ */
+export interface OffshoreSample {
+  /** Ring distance from the chosen point, km. */
+  ringKm: number
+  /** Compass bearing from the chosen point, °. */
+  bearing: number
+  point: { lat: number; lon: number }
+  waveHeight: (number | null)[]
+  wavePeriod: (number | null)[]
+  waveDirection: (number | null)[]
+}
+
 export interface MarineForecast {
   /** Grid cell the marine model used, or null when it has no sea here. */
   seaPoint: { lat: number; lon: number } | null
@@ -41,5 +57,7 @@ export interface MarineForecast {
   /** Distance from the chosen point to the marine cell, km. */
   distanceKm: number | null
   hours: MarineHour[]
+  /** Sea points on rings around the chosen spot; land points are left out. */
+  offshore: OffshoreSample[]
   source: DataSource
 }
