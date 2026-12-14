@@ -11,7 +11,12 @@ export function AboutPrivacy() {
           Open-Meteo
         </a>
         , and to the national weather service that covers it (US, Canada or Germany) for warnings. Globe imagery comes
-        from Cesium ion, or from a low-resolution map bundled with the app when ion is unavailable.
+        from Cesium ion, or from a low-resolution map bundled with the app when ion is unavailable. The rain-now and
+        satellite layers load map tiles from{' '}
+        <a href="https://librewxr.net/" target="_blank" rel="noreferrer">
+          LibreWXR
+        </a>{' '}
+        for the area in view, without your selected place.
       </p>
       <p>Units, saved places, display settings and loaded normals are kept in this browser only.</p>
       <p>
