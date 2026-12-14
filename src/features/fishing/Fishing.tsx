@@ -6,10 +6,10 @@ import { useUnits } from '../../app/unitsContext'
 import { EmptyState, ErrorState, LoadingState } from '../../components/States'
 import { WorkspaceMessage } from '../../components/WorkspaceMessage'
 import { scrollRegion } from '../../components/scrollRegion'
-import { MARINE_HOURS, fetchMarine } from '../../services/marine'
+import { MARINE_HOURS, fetchMarine, fetchSecondOpinion } from '../../services/marine'
 import { WeatherServiceError } from '../../services/openMeteo'
 import { WARNING_SOURCES, candidateSources, fetchSawsCopy, sawsAlertsAt } from '../../services/warnings'
-import type { MarineForecast, MarineHour } from '../../types/marine'
+import type { MarineForecast, MarineHour, SecondOpinion, SecondOpinionHour } from '../../types/marine'
 import type { OfficialAlert } from '../../types/warnings'
 import type { Forecast, Place } from '../../types/weather'
 import { formatLatLon } from '../../utils/geo'
@@ -105,6 +105,24 @@ function useMarine(lat: number, lon: number, attempt: number): Load<MarineForeca
   return result?.key === key ? result.state : { status: 'loading' }
 }
 
+/** GFS wind and GFS-Wave waves for the same spot; failure leaves the rest of the page alone. */
+function useSecondOpinion(lat: number, lon: number, attempt: number): Load<SecondOpinion> {
+  const key = `${lat},${lon}#${attempt}`
+  const [result, setResult] = useState<{ key: string; state: Load<SecondOpinion> } | null>(null)
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchSecondOpinion(lat, lon, controller.signal).then(
+      (data) => setResult({ key, state: { status: 'ready', data } }),
+      (err: unknown) => {
+        if (controller.signal.aborted) return
+        setResult({ key, state: { status: 'error', ...failure(err, 'The GFS second opinion could not be loaded.') } })
+      },
+    )
+    return () => controller.abort()
+  }, [key, lat, lon])
+  return result?.key === key ? result.state : { status: 'loading' }
+}
+
 type WarningsLoad = { status: 'uncovered' } | Load<{ alerts: OfficialAlert[]; retrievedAt: Date; via: 'relay' | 'copy' }>
 
 /** SAWS warnings covering the place or its sea point (marine areas reach offshore). */
@@ -187,6 +205,8 @@ function SeaPage({ place, forecast, marine }: { place: Place; forecast: Forecast
   const [warningsAttempt, setWarningsAttempt] = useState(0)
   const warnings = useSawsWarnings(place, marine.seaPoint, warningsAttempt)
   const alerts = useMemo(() => (warnings.status === 'ready' ? warnings.data.alerts : []), [warnings])
+  const [opinionAttempt, setOpinionAttempt] = useState(0)
+  const opinion = useSecondOpinion(place.lat, place.lon, opinionAttempt)
 
   // From the current hour on.
   const hours = useMemo(() => marine.hours.filter((h) => h.time.getTime() > now.getTime() - 3_600_000), [marine, now])
@@ -246,7 +266,16 @@ function SeaPage({ place, forecast, marine }: { place: Place; forecast: Forecast
           )}
         </p>
         <HourStrip checks={checks} selected={selectedIndex} onSelect={setPicked} tz={tz} now={now} units={units} />
-        {current && <HourDetail check={current} units={units} when={when} rangeKm={limits.rangeKm} />}
+        {current && (
+          <HourDetail
+            check={current}
+            units={units}
+            when={when}
+            limits={limits}
+            opinion={opinion}
+            onRetryOpinion={() => setOpinionAttempt((n) => n + 1)}
+          />
+        )}
         <details className={styles.tableToggle}>
           <summary>Table: hour by hour</summary>
           <div className={styles.scroll} {...scrollRegion('Hour-by-hour sea conditions')}>
@@ -527,14 +556,19 @@ function HourDetail({
   check,
   units,
   when,
-  rangeKm,
+  limits,
+  opinion,
+  onRetryOpinion,
 }: {
   check: HourCheck
   units: UnitPreferences
-  rangeKm: number
+  limits: FishingLimits
   when: (d: Date) => string
+  opinion: Load<SecondOpinion>
+  onRetryOpinion: () => void
 }) {
   const h: MarineHour = check.hour
+  const rangeKm = limits.rangeKm
   return (
     <div className={styles.detail} aria-live="polite">
       <p className={styles.detailHead}>
@@ -611,7 +645,89 @@ function HourDetail({
           <dd className={styles.mono}>{formatVisibility(h.visibility, units)}</dd>
         </div>
       </dl>
+      <OpinionPanel
+        state={opinion}
+        hour={opinion.status === 'ready' ? opinion.data.hours.find((o) => o.time.getTime() === h.time.getTime()) : undefined}
+        units={units}
+        limits={limits}
+        onRetry={onRetryOpinion}
+      />
     </div>
+  )
+}
+
+function OpinionPanel({
+  state,
+  hour,
+  units,
+  limits,
+  onRetry,
+}: {
+  state: Load<SecondOpinion>
+  hour: SecondOpinionHour | undefined
+  units: UnitPreferences
+  limits: FishingLimits
+  onRetry: () => void
+}) {
+  const over = (value: number | null, limit: number, text: (v: number) => string) =>
+    value !== null && value > limit ? <strong className={styles.over}> above your {text(limit)}</strong> : null
+  return (
+    <section aria-labelledby="opinion-heading" className={styles.opinion}>
+      <h4 id="opinion-heading" className={styles.opinionTitle}>
+        Second opinion: GFS and WW3{' '}
+        <span className={styles.blockQualifier}>the NOAA models behind free forecasts such as Windfinder’s</span>
+      </h4>
+      {state.status === 'loading' && <p className={styles.note}>Loading GFS wind and WW3 waves…</p>}
+      {state.status === 'error' && (
+        <p className={styles.note}>
+          {state.message} Tempest’s own forecast above is unaffected.{' '}
+          <button type="button" className={styles.textButton} onClick={onRetry}>
+            Try again
+          </button>
+        </p>
+      )}
+      {state.status === 'ready' &&
+        (hour ? (
+          <dl className={styles.facts}>
+            <div>
+              <dt>GFS wind</dt>
+              <dd className={styles.mono}>
+                {formatWind(hour.wind, units.wind)}
+                {from(hour.windDirection)}
+                {over(hour.wind, limits.wind, (v) => formatWind(v, units.wind))}
+              </dd>
+            </div>
+            <div>
+              <dt>GFS gusts</dt>
+              <dd className={styles.mono}>
+                {formatWind(hour.gusts, units.wind)}
+                {over(hour.gusts, limits.gusts, (v) => formatWind(v, units.wind))}
+              </dd>
+            </div>
+            <div>
+              <dt>WW3 waves</dt>
+              <dd className={styles.mono}>
+                {state.data.wavePoint ? (
+                  <>
+                    {formatWaveHeight(hour.waveHeight, units)} · {seconds(hour.wavePeriod)}
+                    {from(hour.waveDirection)}
+                    {over(hour.waveHeight, limits.waveHeight, (v) => formatWaveHeight(v, units))}
+                  </>
+                ) : (
+                  'No WW3 sea cell near here'
+                )}
+              </dd>
+            </div>
+          </dl>
+        ) : (
+          <p className={styles.note}>GFS has no values for this hour.</p>
+        ))}
+      <p className={styles.note}>
+        A different pair of models for the same spot, for comparison only: your limits are checked against Tempest’s
+        forecast above. WW3 works on cells about 25 km wide, so near the coast it shows the open sea rather than the
+        bay. When the two disagree, plan for the rougher one.
+      </p>
+    </section>
   )
 }
 

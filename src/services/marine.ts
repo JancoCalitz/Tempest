@@ -1,4 +1,4 @@
-import type { MarineForecast, MarineHour, OffshoreSample } from '../types/marine'
+import type { MarineForecast, MarineHour, OffshoreSample, SecondOpinion, SecondOpinionHour } from '../types/marine'
 import {
   FORECAST_TTL_MS,
   OPEN_METEO_SITE,
@@ -224,4 +224,73 @@ export async function fetchMarine(lat: number, lon: number, signal?: AbortSignal
   const forecast = parseMarine(marineBody, windBody, { lat, lon }, new Date(), offshoreBody)
   cache.set(key, forecast)
   return forecast
+}
+
+// ---- Second opinion: GFS wind and GFS-Wave (WAVEWATCH III) ----
+
+/** Open-Meteo model ids for NOAA's GFS and its 0.25° GFS-Wave. */
+export const GFS_WIND_MODEL = 'gfs_seamless'
+export const GFS_WAVE_MODEL = 'ncep_gfswave025'
+const GFS_WIND_VARS = ['wind_speed_10m', 'wind_gusts_10m', 'wind_direction_10m']
+const GFS_WAVE_VARS = ['wave_height', 'wave_period', 'wave_direction']
+
+const opinionCache = new TtlCache<SecondOpinion>(FORECAST_TTL_MS)
+
+export function clearSecondOpinionCache() {
+  opinionCache.clear()
+}
+
+export function gfsWindUrl(lat: number, lon: number): string {
+  const p = params(lat, lon, GFS_WIND_VARS)
+  p.set('models', GFS_WIND_MODEL)
+  return `${FORECAST_URL}?${p}`
+}
+
+export function gfsWaveUrl(lat: number, lon: number): string {
+  const p = params(lat, lon, GFS_WAVE_VARS)
+  p.set('models', GFS_WAVE_MODEL)
+  return `${MARINE_URL}?${p}`
+}
+
+/** Joins the GFS wind and GFS-Wave responses by time; hours missing from either stay null. */
+export function parseSecondOpinion(windBody: unknown, waveBody: unknown, retrievedAt: Date): SecondOpinion {
+  const wind = block(windBody, 'GFS wind')
+  const wave = block(waveBody, 'GFS-Wave')
+  const [ws, wg, wd] = GFS_WIND_VARS.map((v) => column(wind.hourly, v, wind.times.length))
+  const [h, p, d] = GFS_WAVE_VARS.map((v) => column(wave.hourly, v, wave.times.length))
+  const windIndex = new Map(wind.times.map((t, i) => [t.getTime(), i]))
+  const waveIndex = new Map(wave.times.map((t, i) => [t.getTime(), i]))
+  const times = [...new Set([...wind.times, ...wave.times].map((t) => t.getTime()))].sort((a, b) => a - b)
+  const hours = times.map((t): SecondOpinionHour => {
+    const i = windIndex.get(t)
+    const j = waveIndex.get(t)
+    const at = (c: unknown[], k: number | undefined) => (k === undefined ? null : num(c[k]))
+    return {
+      time: new Date(t),
+      wind: at(ws, i),
+      gusts: at(wg, i),
+      windDirection: at(wd, i),
+      waveHeight: at(h, j),
+      wavePeriod: at(p, j),
+      waveDirection: at(d, j),
+    }
+  })
+  const hasWaves = hours.some((x) => x.waveHeight !== null)
+  return {
+    windPoint: point(wind.item),
+    wavePoint: hasWaves ? point(wave.item) : null,
+    hours,
+    source: { provider: 'Open-Meteo', url: OPEN_METEO_SITE, retrievedAt },
+  }
+}
+
+/** GFS wind and GFS-Wave waves near a point for the next 48 hours. Two Open-Meteo calls; cached for 10 minutes. */
+export async function fetchSecondOpinion(lat: number, lon: number, signal?: AbortSignal): Promise<SecondOpinion> {
+  const key = `${lat.toFixed(3)},${lon.toFixed(3)}`
+  const cached = opinionCache.get(key)
+  if (cached) return cached
+  const [windBody, waveBody] = await Promise.all([getJson(gfsWindUrl(lat, lon), signal), getJson(gfsWaveUrl(lat, lon), signal)])
+  const opinion = parseSecondOpinion(windBody, waveBody, new Date())
+  opinionCache.set(key, opinion)
+  return opinion
 }

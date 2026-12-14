@@ -2,9 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   MARINE_HOURS,
   OFFSHORE_RINGS,
+  GFS_WAVE_MODEL,
+  GFS_WIND_MODEL,
   clearMarineCache,
+  clearSecondOpinionCache,
   distanceKm,
   fetchMarine,
+  fetchSecondOpinion,
+  gfsWaveUrl,
+  gfsWindUrl,
+  parseSecondOpinion,
   marineUrl,
   offsetPoint,
   offshoreRing,
@@ -149,6 +156,54 @@ describe('fetchMarine', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3)
     expect(a.hours[2].wind).toBe(18)
     expect(a.offshore.length).toBeGreaterThan(0)
+  })
+})
+
+describe('second opinion (GFS and GFS-Wave)', () => {
+  const gfsWind = (n = 3) => ({
+    latitude: -34.25,
+    longitude: 18.5,
+    hourly: { time: times(n), wind_speed_10m: Array(n).fill(20), wind_gusts_10m: Array(n).fill(30), wind_direction_10m: Array(n).fill(90) },
+  })
+  const gfsWave = (n = 3, h: (number | null)[] = Array(n).fill(1.7), from = 0) => ({
+    latitude: -34.5,
+    longitude: 18.5,
+    hourly: { time: times(n, from), wave_height: h, wave_period: Array(n).fill(7), wave_direction: Array(n).fill(130) },
+  })
+
+  it('asks for the GFS and GFS-Wave models at the nearest sea cell', () => {
+    const wind = new URL(gfsWindUrl(-34.4, 20.85))
+    expect(wind.origin + wind.pathname).toBe('https://api.open-meteo.com/v1/forecast')
+    expect(wind.searchParams.get('models')).toBe(GFS_WIND_MODEL)
+    expect(wind.searchParams.get('cell_selection')).toBe('sea')
+    expect(wind.searchParams.get('forecast_hours')).toBe(String(MARINE_HOURS))
+    const wave = new URL(gfsWaveUrl(-34.4, 20.85))
+    expect(wave.origin + wave.pathname).toBe('https://marine-api.open-meteo.com/v1/marine')
+    expect(wave.searchParams.get('models')).toBe(GFS_WAVE_MODEL)
+    expect(wave.searchParams.get('hourly')).toBe('wave_height,wave_period,wave_direction')
+  })
+
+  it('joins wind and waves by time, leaving gaps empty, not zero', () => {
+    const o = parseSecondOpinion(gfsWind(3), gfsWave(3, [1.7, null, 1.9], 1), new Date())
+    expect(o.hours.map((h) => h.time.getTime() / 1000)).toEqual(times(4))
+    expect(o.hours[0]).toMatchObject({ wind: 20, waveHeight: null })
+    expect(o.hours[1]).toMatchObject({ wind: 20, gusts: 30, waveHeight: 1.7, wavePeriod: 7, waveDirection: 130 })
+    expect(o.hours[2].waveHeight).toBeNull()
+    expect(o.hours[3]).toMatchObject({ wind: null, waveHeight: 1.9 })
+    expect(o.wavePoint).toEqual({ lat: -34.5, lon: 18.5 })
+  })
+
+  it('has no wave point when the wave model has no sea here', () => {
+    expect(parseSecondOpinion(gfsWind(), gfsWave(3, [null, null, null]), new Date()).wavePoint).toBeNull()
+  })
+
+  it('loads both responses once, then serves the cache', async () => {
+    clearSecondOpinionCache()
+    fetchMock.mockImplementation(async (url) => respond(String(url).includes('marine-api') ? gfsWave() : gfsWind()))
+    const a = await fetchSecondOpinion(-34.4, 20.85)
+    await fetchSecondOpinion(-34.4, 20.85)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(a.hours[0]).toMatchObject({ wind: 20, waveHeight: 1.7 })
   })
 })
 
