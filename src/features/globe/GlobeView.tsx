@@ -36,6 +36,7 @@ export function GlobeView() {
     return (
       <WorkspaceMessage>
         <ErrorState
+          level={2}
           title="3D globe unavailable"
           message="This browser or device does not support WebGL, which the globe needs. Try an up-to-date browser, or check that hardware acceleration is turned on."
         />
@@ -80,6 +81,7 @@ class GlobeErrorBoundary extends Component<{ children: ReactNode }, { failed: bo
       return (
         <WorkspaceMessage>
           <ErrorState
+            level={2}
             title="The globe failed to start"
             message="The 3D engine could not be initialised. Reloading the page usually fixes this; if it persists, your graphics driver may be blocking WebGL."
             onRetry={() => window.location.reload()}

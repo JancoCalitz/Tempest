@@ -27,6 +27,7 @@ import {
 } from './modelCharts'
 import { useModelForecast, useModelRuns, type Loadable } from './useModelData'
 import styles from './Lab.module.css'
+import { scrollRegion } from '../../components/scrollRegion'
 
 /** Global models side by side for the selected place. */
 export function LabWorkspace() {
@@ -34,7 +35,7 @@ export function LabWorkspace() {
   if (!selected) {
     return (
       <WorkspaceMessage>
-        <EmptyState title="Choose a location">
+        <EmptyState level={2} title="Choose a location">
           <p>
             Search for a place above, or select a point on the Explore globe. The Lab then shows up to
             three global forecast models for it, each with its run time and range.
@@ -177,7 +178,7 @@ function ModelLab({ place }: { place: Place }) {
               <p className={styles.note}>
                 Local calendar days. {NO_DATA} means the model does not cover the whole day.
               </p>
-              <div className={styles.scroll}>
+              <div className={styles.scroll} {...scrollRegion('Daily model table')}>
                 <table className={styles.table}>
                   <caption className={styles.caption}>
                     {comparison.summaryTitle} ({comparison.unit})
@@ -264,7 +265,7 @@ function RunsTable({
         A run is one forecast started from the observations at its initialisation time. Run times are in
         UTC; each run becomes available a few hours after it starts.
       </p>
-      <div className={styles.scroll}>
+      <div className={styles.scroll} {...scrollRegion('Model runs table')}>
         <table className={styles.table}>
           <thead>
             <tr>
