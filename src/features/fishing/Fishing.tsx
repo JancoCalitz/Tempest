@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { placeKey } from '../../app/savedPlacesStorage'
 import { useSelection } from '../../app/selectionContext'
 import { useLayout } from '../../app/useLayout'
@@ -15,7 +15,7 @@ import type { MarineForecast, MarineHour, SecondOpinion, SecondOpinionHour } fro
 import type { OfficialAlert } from '../../types/warnings'
 import type { Forecast, Place } from '../../types/weather'
 import { formatLatLon } from '../../utils/geo'
-import { formatAge, formatClock, formatHour, relativeDay } from '../../utils/time'
+import { dayKey, formatAge, formatClock, formatHour, relativeDay } from '../../utils/time'
 import {
   NO_DATA,
   UNIT_LABELS,
@@ -25,7 +25,6 @@ import {
   formatVisibility,
   formatWaveHeight,
   formatWind,
-  waveUnit,
   type UnitPreferences,
 } from '../../utils/units'
 import { SaveToggle } from '../places/SaveToggle'
@@ -36,6 +35,7 @@ import { WeatherStatus } from '../weather/WeatherStatus'
 import { LimitsForm } from './LimitsForm'
 import { SeaGrid, type GridStep } from './SeaGrid'
 import { daySummaries, type DaySummary } from './daySummary'
+import { DAY_STATUS, dayLine, limitsSummary, windowText } from './dayText'
 import { SolunarTimes } from './SolunarTimes'
 import {
   STATUS_TEXT,
@@ -48,7 +48,6 @@ import {
   windows,
   type FishingLimits,
   type HourCheck,
-  type HourStatus,
   type OpenSea,
   type Reason,
 } from './fishingRules'
@@ -57,6 +56,9 @@ import styles from './Fishing.module.css'
 const SAWS_MARINE_URL = 'https://www.weathersa.co.za/home/marine'
 const SANHO_URL = 'https://www.sanho.co.za/'
 const NSRI_URL = 'https://www.nsri.org.za/'
+/** Days shown as full blocks, then days shown as less certain rows. */
+const SURE_DAYS = 3
+const LATER_DAYS = 4
 /** Hours in the grid; the day blocks above it look further. */
 const GRID_HOURS = 48
 /** Beyond this, the sea forecast point may not reflect the chosen spot. */
@@ -73,7 +75,7 @@ export function FishingWorkspace() {
           <EmptyState level={2} title="Choose a launch site">
             <p>
               Search for a harbour or coastal town above, or select a point at sea on the Explore globe, to check the
-              next three days of wind, waves and swell against your own limits.
+              next seven days of wind, waves and swell against your own limits.
             </p>
           </EmptyState>
         </WorkspaceMessage>
@@ -172,7 +174,7 @@ function PlaceFishing({ place, forecast }: { place: Place; forecast: Forecast })
           <h2 className={styles.title}>{placeLabel(place)}</h2>
           <p className={styles.subtitle}>
             {placeSubtitle(place) ? `${placeSubtitle(place)} · ` : ''}
-            next 3 days · local time {formatClock(now, forecast.timezone, units.clock)} ({forecast.timezoneAbbreviation})
+            next 7 days · local time {formatClock(now, forecast.timezone, units.clock)} ({forecast.timezoneAbbreviation})
           </p>
         </div>
         <div className={styles.placeActions}>
@@ -234,11 +236,16 @@ function SeaPage({ place, forecast, marine }: { place: Place; forecast: Forecast
       checkHour(h, limits, forecast.daily, alerts, openSea(marine.offshore, start + k, limits.rangeKm)),
     )
   }, [marine, hours, limits, forecast.daily, alerts])
-  const checks = useMemo(() => allChecks.slice(0, GRID_HOURS), [allChecks])
-  // Stretches that start in the grid, at their full length even where they run past it.
+  // The grid starts now, or at midnight of the day picked.
+  const [fromDay, setFromDay] = useState<string | null>(null)
+  const checks = useMemo(() => {
+    const at = fromDay === null ? 0 : allChecks.findIndex((c) => dayKey(c.hour.time, tz) === fromDay)
+    return allChecks.slice(Math.max(0, at), Math.max(0, at) + GRID_HOURS)
+  }, [allChecks, fromDay, tz])
+  // Stretches that touch the grid, at their full length even where they run past it.
   const spans = useMemo(() => {
-    const end = checks.at(-1)?.hour.time
-    return end ? windows(allChecks).filter((s) => s.start <= end) : []
+    const [first, last] = [checks[0]?.hour.time, checks.at(-1)?.hour.time]
+    return first && last ? windows(allChecks).filter((s) => s.end > first && s.start <= last) : []
   }, [allChecks, checks])
   const tides = useMemo(() => tideTurns(hours), [hours])
   const [picked, setPicked] = useState<number | null>(null)
@@ -249,14 +256,36 @@ function SeaPage({ place, forecast, marine }: { place: Place; forecast: Forecast
   const [view, setView] = useState<FishingView>('overview')
   const shows = (v: FishingView) => !tabbed || view === v
   const firstWindow = spans.length ? checks.findIndex((c) => c.hour.time.getTime() === spans[0].start.getTime()) : 0
-  const selectedIndex = picked !== null && picked < checks.length ? picked : Math.max(0, firstWindow)
+  // Without a window, a day picked opens at its first light rather than at midnight.
+  const firstLight = fromDay === null ? 0 : checks.findIndex((c) => c.daylight === true)
+  const selectedIndex =
+    picked !== null && picked < checks.length ? picked : Math.max(0, spans.length ? firstWindow : firstLight)
   const current = checks[selectedIndex]
 
   const when = (d: Date) => `${relativeDay(d, tz, now)} ${formatHour(d, tz, units.clock)}`
   const sea = marine.seaPoint!
 
   const far = marine.distanceKm !== null && marine.distanceKm > FAR_KM
-  const days = daySummaries(allChecks, tides, tz)
+  const days = daySummaries(allChecks, tides, tz, SURE_DAYS + LATER_DAYS)
+  const soon = days.slice(0, SURE_DAYS)
+  const later = days.slice(SURE_DAYS)
+  const hoursCard = useRef<HTMLElement>(null)
+  const showHours = (key: string) => {
+    pickDay(key)
+    setView('hourly')
+    setJump((n) => n + 1)
+  }
+  const pickDay = (key: string) => {
+    setFromDay(key === days[0]?.key ? null : key)
+    setPicked(null)
+  }
+  // After a day's "Hour by hour": bring the grid into view and move focus to it.
+  const [jump, setJump] = useState(0)
+  useEffect(() => {
+    if (jump === 0) return
+    hoursCard.current?.focus({ preventScroll: true })
+    hoursCard.current?.scrollIntoView?.({ block: 'start' })
+  }, [jump])
 
   return (
     <>
@@ -279,10 +308,12 @@ function SeaPage({ place, forecast, marine }: { place: Place; forecast: Forecast
       {shows('overview') && (
         <>
           <section aria-label="The next days at a glance" className={styles.days}>
-            {days.map((d) => (
-              <DayBlock key={d.key} day={d} label={relativeDay(d.first, tz, now)} units={units} tz={tz} />
+            {soon.map((d) => (
+              <DayBlock key={d.key} day={d} label={relativeDay(d.first, tz, now)} units={units} tz={tz} onHours={() => showHours(d.key)} />
             ))}
           </section>
+
+          {later.length > 0 && <LaterDays days={later} units={units} tz={tz} now={now} onHours={showHours} />}
 
           <section aria-labelledby="limits-heading" className={styles.boat}>
             <div className={styles.boatLine}>
@@ -310,13 +341,25 @@ function SeaPage({ place, forecast, marine }: { place: Place; forecast: Forecast
 
       {shows('hourly') && (
         <>
-          <section aria-labelledby="hours-heading" className={styles.card}>
+          <section ref={hoursCard} tabIndex={-1} aria-labelledby="hours-heading" className={styles.card}>
             <h3 id="hours-heading" className={styles.blockTitle}>
-              Next {checks.length} hours <span className={styles.blockQualifier}>model forecast</span>
+              {fromDay === null || !checks[0] ? `Next ${checks.length} hours` : `${checks.length} hours from ${relativeDay(checks[0].hour.time, tz, now)}`}{' '}
+              <span className={styles.blockQualifier}>model forecast</span>
             </h3>
+            <label className={styles.fromDay}>
+              Start from
+              <select className={styles.daySelect} value={fromDay ?? days[0]?.key} onChange={(e) => pickDay(e.target.value)}>
+                {days.map((d, i) => (
+                  <option key={d.key} value={d.key}>
+                    {i === 0 ? 'Now' : relativeDay(d.first, tz, now)}
+                    {i >= SURE_DAYS ? ' (less certain)' : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
             <p className={styles.summary}>
               {spans.length === 0 ? (
-                <>No stretch of two or more hours is within your limits in the next {checks.length} hours.</>
+                <>No stretch of two or more hours is within your limits in these {checks.length} hours.</>
               ) : (
                 <>
                   Within your limits:{' '}
@@ -378,7 +421,7 @@ function SeaPage({ place, forecast, marine }: { place: Place; forecast: Forecast
                 <p className={styles.note}>The model sent no sea-level values to find high and low water.</p>
               ) : (
                 <ul className={styles.tides}>
-                  {tides.filter((t) => t.time <= checks[checks.length - 1].hour.time).map((t) => (
+                  {tides.filter((t) => t.time <= allChecks[Math.min(GRID_HOURS, allChecks.length) - 1].hour.time).map((t) => (
                     <li key={t.time.getTime()}>
                       <span className={styles.tideKind}>{t.kind === 'high' ? 'High' : 'Low'}</span>{' '}
                       <span className={styles.mono}>about {when(t.time)}</span>{' '}
@@ -770,23 +813,19 @@ function OpinionPanel({
   )
 }
 
-const DAY_STATUS: Record<HourStatus, string> = {
-  within: 'Within your limits',
-  outside: 'Outside your limits',
-  warning: 'SAWS marine warning',
-  unknown: 'Cannot check',
-}
-
-function DayBlock({ day, label, units, tz }: { day: DaySummary; label: string; units: UnitPreferences; tz: string }) {
-  // "6–22", or one number when the ends round to the same value.
-  const span = (r: [number, number], show: (v: number) => string) =>
-    show(r[0]) === show(r[1]) ? show(r[0]) : `${show(r[0])}–${show(r[1])}`
-  const windNum = (v: number) => formatWind(v, units.wind, false)
-  const waveNum = (v: number) => formatWaveHeight(v, units).split(' ')[0]
-  const wind = day.wind ? `Wind ${span(day.wind, windNum)} ${UNIT_LABELS.wind[units.wind]}` : 'Wind not available'
-  const gusts = day.gustMax === null ? null : `gusts to ${windNum(day.gustMax)}`
-  const waves = day.waves ? `waves ${span(day.waves, waveNum)} ${waveUnit(units)}` : 'waves not available'
-  const tide = day.firstHigh ? `high tide ${formatHour(day.firstHigh.time, tz, units.clock)}` : null
+function DayBlock({
+  day,
+  label,
+  units,
+  tz,
+  onHours,
+}: {
+  day: DaySummary
+  label: string
+  units: UnitPreferences
+  tz: string
+  onHours: () => void
+}) {
   return (
     <article className={styles.day} aria-labelledby={`day-${day.key}`}>
       <div className={styles.dayHead}>
@@ -800,7 +839,7 @@ function DayBlock({ day, label, units, tz }: { day: DaySummary; label: string; u
       <p className={styles.dayAnswer}>
         {day.best ? (
           <>
-            {formatHour(day.best.start, tz, units.clock)}–{formatHour(day.best.end, tz, units.clock)}
+            {windowText(day, units, tz)}
             <span className={styles.dayHours}> {day.best.hours} h</span>
           </>
         ) : (
@@ -808,24 +847,68 @@ function DayBlock({ day, label, units, tz }: { day: DaySummary; label: string; u
         )}
       </p>
       <p className={styles.dayLine}>
-        {[wind, gusts, waves, tide].filter(Boolean).join(' · ')}
+        {dayLine(day, units, tz)}
         {day.endsAt && (
           <strong className={styles.dayEnds}> The forecast ends at {formatHour(day.endsAt, tz, units.clock)}.</strong>
         )}
         {!day.best && day.wind && <span className="visually-hidden"> (daylight hours)</span>}
       </p>
+      <button type="button" className={`${styles.textButton} ${styles.dayMore}`} onClick={onHours}>
+        Hour by hour{' '}
+        <span className="visually-hidden">from {label}</span>
+      </button>
     </article>
   )
 }
 
-function limitsSummary(l: FishingLimits, units: UnitPreferences): string {
-  const parts = [
-    `wind up to ${formatWind(l.wind, units.wind)}`,
-    `gusts ${formatWind(l.gusts, units.wind)}`,
-    `waves ${formatWaveHeight(l.waveHeight, units)}`,
-    l.minPeriod > 0 ? `period ${l.minPeriod} s or longer` : null,
-    `${l.rangeKm} km out`,
-    l.daylightOnly ? 'daylight only' : null,
-  ]
-  return parts.filter(Boolean).join(' · ')
+/** Days 4 to 7: the same answer in one row each, marked as less certain. */
+function LaterDays({
+  days,
+  units,
+  tz,
+  now,
+  onHours,
+}: {
+  days: DaySummary[]
+  units: UnitPreferences
+  tz: string
+  now: Date
+  onHours: (key: string) => void
+}) {
+  return (
+    <section aria-labelledby="later-heading" className={styles.card}>
+      <h3 id="later-heading" className={styles.blockTitle}>
+        Later this week <span className={styles.blockQualifier}>less certain</span>
+      </h3>
+      <p className={styles.note}>
+        Wind and sea this far ahead often change. Use these days to plan, and check again the day
+        before: SAWS may not have issued its warnings for them yet.
+      </p>
+      <ol className={styles.later}>
+        {days.map((d) => {
+          const label = relativeDay(d.first, tz, now)
+          return (
+            <li key={d.key} className={styles.laterRow}>
+              <span className={styles.dayName}>{label}</span>
+              <span className={styles.laterAnswer}>
+                {d.best ? (
+                  <>
+                    {windowText(d, units, tz)} <span className={styles.dayHours}>{d.best.hours} h</span>
+                  </>
+                ) : (
+                  'No window'
+                )}
+              </span>
+              <span className={styles.laterStatus}>{DAY_STATUS[d.status]}</span>
+              <span className={styles.dayLine}>{dayLine(d, units, tz)}</span>
+              <button type="button" className={styles.textButton} onClick={() => onHours(d.key)}>
+                Hour by hour{' '}
+        <span className="visually-hidden">from {label}</span>
+              </button>
+            </li>
+          )
+        })}
+      </ol>
+    </section>
+  )
 }

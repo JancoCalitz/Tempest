@@ -143,7 +143,7 @@
 .cell[data-level='1'] { background: #1a2e3a; }
 .cell[data-level='2'] { background: #22445a; }
 .cell[data-level='3'] { background: #2b5a74; }
-.cell[data-level='4'] { background: #36718f; }
+.cell[data-level='4'] { background: #326a87; }
 
 /* Over a limit: a bar along the bottom, a shape cue as well as a colour. */
 .cell[data-over] {
