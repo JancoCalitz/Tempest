@@ -215,7 +215,7 @@ Tempest has no accounts, no server of its own and no analytics or tracking.
 
 - Your browser sends search text and selected coordinates directly to Open-Meteo for place search and weather data, and the coordinates to the US, Canadian or German weather service when Tempest checks warnings for a place they might cover. South African warnings come from Tempest's own relay on Cloudflare (or its copy on GitHub Pages), which return every warning in force, so no coordinates are sent for them. Those services see your IP address, as with any website.
 - Globe imagery is loaded from Cesium ion when a token is configured. The rain-now and satellite layers load map tiles from LibreWXR for the area in view; your selected place is not sent.
-- Units, saved places, display settings, fishing limits and loaded climate normals are stored in this browser's localStorage only. Clearing site data removes them.
+- Units, the last selected place, saved places, display settings, fishing limits and loaded climate normals are stored in this browser's localStorage only. Clearing site data removes them.
 
 ## Browser support and testing
 

@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { SavedPlacesProvider } from '../../app/savedPlaces'
 import { SelectionProvider } from '../../app/selection'
 import { useSelection } from '../../app/selectionContext'
@@ -28,6 +28,9 @@ function setup() {
     </SavedPlacesProvider>,
   )
 }
+
+// The selected place is remembered between visits; each test starts fresh.
+beforeEach(() => localStorage.clear())
 
 describe('Explore panel selection', () => {
   it('starts empty', () => {
