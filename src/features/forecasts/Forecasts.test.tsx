@@ -153,7 +153,7 @@ describe('Forecasts page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'pick' }))
 
     expect(await screen.findByRole('heading', { name: 'London' })).toBeInTheDocument()
-    expect(screen.getByText('England, United Kingdom · times local (GMT)')).toBeInTheDocument()
+    expect(screen.getByText('England, United Kingdom · local time 09:30 (GMT)')).toBeInTheDocument()
 
     const grid = screen.getByRole('region', { name: 'Next 48 hours' })
     const days = within(grid).getAllByRole('columnheader').filter((th) => th.getAttribute('scope') === 'colgroup')

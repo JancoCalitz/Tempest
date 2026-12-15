@@ -15,7 +15,7 @@ import type { MarineForecast, MarineHour, SecondOpinion, SecondOpinionHour } fro
 import type { OfficialAlert } from '../../types/warnings'
 import type { Forecast, Place } from '../../types/weather'
 import { formatLatLon } from '../../utils/geo'
-import { formatAge, formatHour, relativeDay } from '../../utils/time'
+import { formatAge, formatClock, formatHour, relativeDay } from '../../utils/time'
 import {
   NO_DATA,
   UNIT_LABELS,
@@ -162,6 +162,8 @@ function useSawsWarnings(place: Place, seaPoint: { lat: number; lon: number } | 
 function PlaceFishing({ place, forecast }: { place: Place; forecast: Forecast }) {
   const [attempt, setAttempt] = useState(0)
   const marine = useMarine(place.lat, place.lon, attempt)
+  const now = useNow()
+  const { units } = useUnits()
 
   return (
     <div className={styles.page}>
@@ -170,7 +172,7 @@ function PlaceFishing({ place, forecast }: { place: Place; forecast: Forecast })
           <h2 className={styles.title}>{placeLabel(place)}</h2>
           <p className={styles.subtitle}>
             {placeSubtitle(place) ? `${placeSubtitle(place)} · ` : ''}
-            next 3 days · times local ({forecast.timezoneAbbreviation})
+            next 3 days · local time {formatClock(now, forecast.timezone, units.clock)} ({forecast.timezoneAbbreviation})
           </p>
         </div>
         <div className={styles.placeActions}>

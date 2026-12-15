@@ -141,7 +141,7 @@ function ForecastPage({ forecast }: { forecast: Forecast }) {
         <div className={styles.headerText}>
           <h2 className={styles.title}>{selected ? placeLabel(selected) : formatLatLon({ lat: forecast.gridLat, lon: forecast.gridLon })}</h2>
           <p className={styles.subtitle}>
-            {subtitle ? `${subtitle} · ` : ''}times local ({forecast.timezoneAbbreviation})
+            {subtitle ? `${subtitle} · ` : ''}local time {formatClock(now, forecast.timezone, units.clock)} ({forecast.timezoneAbbreviation})
           </p>
         </div>
         {selected && (

@@ -3,8 +3,9 @@ import type { Route } from '../app/routes'
 import type { Layout } from '../app/useLayout'
 import { NavRail } from './NavRail'
 import { SearchField } from '../features/search/SearchField'
+import { SettingsButton } from '../features/settings/SettingsButton'
 import { TempestMark } from './icons'
-import { UtcClock } from './UtcClock'
+import { PlaceClock } from './PlaceClock'
 import styles from './AppShell.module.css'
 
 interface AppShellProps {
@@ -28,7 +29,7 @@ export function AppShell({
   const mobile = layout === 'mobile'
 
   return (
-    <div className={styles.shell} data-layout={layout} data-panel={details ? 'on' : 'off'}>
+    <div className={styles.shell} data-layout={layout} data-panel={details ? 'on' : 'off'} data-timeline={workspaceFooter ? 'on' : 'off'}>
       {!mobile && (
         <header className={styles.topbar}>
           <a className={styles.brand} href="#/explore">
@@ -37,7 +38,8 @@ export function AppShell({
           </a>
           <SearchField />
           <div className={styles.topbarEnd}>
-            <UtcClock />
+            <PlaceClock />
+            <SettingsButton />
           </div>
         </header>
       )}
@@ -54,6 +56,7 @@ export function AppShell({
         {mobile && (
           <div className={styles.floatingSearch}>
             <SearchField floating />
+            <SettingsButton />
           </div>
         )}
         {workspaceFooter && <div className={styles.workspaceFooter}>{workspaceFooter}</div>}

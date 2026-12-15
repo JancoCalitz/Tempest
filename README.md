@@ -66,7 +66,7 @@ If a token is ever exposed beyond that, revoke it in the dashboard and create a 
 
 The day/night shading follows the current UTC time. CesiumJS is about 1 MB gzipped and is loaded after the interface appears.
 
-**Explore → Display → Globe detail** has a **Reduced** option for older or battery-limited devices. It draws at 75 % resolution with coarser map tiles, no anti-aliasing and no day/night shading or atmosphere. In headless software rendering, dragging the globe ran at about 33 frames per second in Reduced against about 5 in Standard; on a real GPU both are much faster, but the ratio shows where the cost lies. The globe only redraws when something changes, so an idle globe costs almost nothing in either mode.
+**Settings → Display → Globe detail** has a **Reduced** option for older or battery-limited devices. It draws at 75 % resolution with coarser map tiles, no anti-aliasing and no day/night shading or atmosphere. In headless software rendering, dragging the globe ran at about 33 frames per second in Reduced against about 5 in Standard; on a real GPU both are much faster, but the ratio shows where the cost lies. The globe only redraws when something changes, so an idle globe costs almost nothing in either mode.
 
 On phones the details open as a sheet over the globe. Tap or drag its handle to move between a peek, half height and full height; Escape returns it to the peek. Selecting a place opens the sheet to half height, with the globe still visible above it.
 
@@ -92,7 +92,7 @@ LibreWXR is a best-effort service run by one person, with no uptime promise. If 
 
 **Forecast layers** are precipitation, hail risk, cloud cover and temperature at 2 m. With a place selected, Tempest loads an 11 × 11 grid of Open-Meteo forecasts, 1° apart, around it, and draws one cell per grid point for the next 48 hours. The covered area is outlined on the globe, and nothing is drawn outside it.
 
-The timeline steps through the chosen layer's times: hourly valid times for forecasts, 10-minute frames for rain now, in the selected place's timezone. You can play it at 1, 2 or 4 hours per second, use the step buttons, or use the arrow keys on the slider. The key on the globe and in the panel names every colour band, including "no fill" bands and missing data.
+The timeline appears once a layer is on and steps through its times: hourly valid times for forecasts, 10-minute frames for rain now, in the selected place's timezone. You can play it at 1, 2 or 4 hours per second, use the step buttons, or use the arrow keys on the slider. The key on the globe and in the panel names every colour band, including "no fill" bands and missing data.
 
 What these layers are, and are not:
 

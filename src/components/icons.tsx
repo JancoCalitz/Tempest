@@ -133,3 +133,12 @@ export const ResetViewIcon = (p: IconProps) => (
     <path d="M16.2 3.8v3.9h-3.9" />
   </Icon>
 )
+
+/** Two sliders: preferences. */
+export const SettingsIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M3 6.5h7M14.5 6.5H17M3 13.5h2.5M10 13.5h7" />
+    <circle cx="12.25" cy="6.5" r="2.25" />
+    <circle cx="7.75" cy="13.5" r="2.25" />
+  </Icon>
+)
