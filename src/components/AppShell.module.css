@@ -101,7 +101,10 @@
 .workspace {
   grid-area: work;
   position: relative;
-  overflow: hidden;
+  min-width: 0;
+  min-height: 0;
+  /* Not `hidden`: scrollIntoView can still scroll that, taking the search and view switch off-screen. */
+  overflow: clip;
   isolation: isolate;
   /* Where provider credits sit: just above the timeline. */
   --credits-bottom: calc(var(--timeline-h) + 2 * var(--space-4));
