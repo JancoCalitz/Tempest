@@ -190,6 +190,11 @@
   color: var(--text-1);
 }
 
+.status[data-status='dark'] {
+  background: var(--ink-3);
+  color: var(--text-2);
+}
+
 .status[data-status='warning'] {
   background: var(--danger);
   color: var(--ink-0);

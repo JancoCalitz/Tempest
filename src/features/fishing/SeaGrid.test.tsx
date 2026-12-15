@@ -112,4 +112,14 @@ describe('SeaGrid', () => {
     expect(screen.getByText('High 13:00')).toBeInTheDocument()
     expect(screen.getAllByRole('img', { name: 'Partly cloudy' }).length).toBe(12)
   })
+
+  it('marks hours that are only dark apart from hours the wind or sea rules out', () => {
+    render(<Harness />)
+    const row = screen.getAllByRole('row').find((r) => within(r).queryByRole('rowheader', { name: 'Your limits' }))!
+    const cells = within(row).getAllByRole('cell')
+    expect(cells[0]).toHaveTextContent('No')
+    expect(cells[0]).toHaveAttribute('data-status', 'outside')
+    expect(cells.at(-1)).toHaveTextContent('Dark')
+    expect(cells.at(-1)).toHaveAttribute('data-status', 'dark')
+  })
 })
