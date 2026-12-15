@@ -17,7 +17,7 @@ import {
   type UnitPreferences,
 } from '../../utils/units'
 import { STATUS_TEXT, isDaylight, type FishingLimits, type HourCheck, type HourStatus, type TideTurn } from './fishingRules'
-import styles from './SeaGrid.module.css'
+import styles from '../../components/HourGrid.module.css'
 
 export type GridStep = 1 | 3
 
@@ -305,7 +305,7 @@ export function SeaGrid(props: Props) {
         </table>
       </div>
       <ul className={styles.key} aria-label="How to read the grid">
-        <li>Darker cell: stronger</li>
+        <li>Brighter blue: stronger</li>
         <li>
           <span className={styles.overMark} aria-hidden="true" /> Over your limit
         </li>

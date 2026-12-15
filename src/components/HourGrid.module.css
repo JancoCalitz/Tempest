@@ -104,6 +104,19 @@
   cursor: not-allowed;
 }
 
+.timeText {
+  display: block;
+  min-width: 3rem;
+  font-size: var(--text-xs);
+  color: var(--text-3);
+  text-align: center;
+}
+
+.temp {
+  font-weight: var(--weight-medium);
+  color: var(--text-1);
+}
+
 .cell {
   min-width: 3rem;
   height: 2.125rem;

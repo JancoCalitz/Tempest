@@ -72,7 +72,7 @@ On phones the details open as a sheet over the globe. Tap or drag its handle to 
 
 ## Forecasts, saved places and comparisons
 
-- **Forecasts → This place** shows the current hour in detail (including dew point, visibility and UV), hourly charts for the next 7 days and daily charts for the 16-day outlook. Pick one variable at a time; charts never use two y-axes. Each chart has a written summary for screen readers, and the full tables are available under "Table". Days 8–16 are shaded as lower confidence.
+- **Forecasts → This place** reads from the top down: official warnings, the current hour, the next 48 hours as a grid (1 h or 3 h columns), then one row per day for 16 days. Hourly and daily charts, model signals and hail risk follow. In 3 h columns, rain is the total of the three hours and rain chance is the highest of them; if any hour is missing, so is the value. Charts show one variable at a time, never use two y-axes, and each has a written summary for screen readers. Days 8–16 are marked as lower confidence.
 - **Save place** (on Explore or Forecasts) keeps a place in this browser's localStorage, up to 12. Nothing is synced or sent anywhere. Saved places appear in the Explore panel and as grey markers on the globe.
 - **Forecasts → Compare saved places** charts up to three saved places side by side for the next 7 days: daily high, low, precipitation, chance of precipitation or gusts. The limit is three because their colours must stay distinguishable from one another, including for colour-blind readers. Each place also has its own line style and an end label. Days are each place's own local calendar days.
 

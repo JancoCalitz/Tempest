@@ -1,24 +1,21 @@
-import { Fragment, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useSelection } from '../../app/selectionContext'
 import { useNow } from '../../app/useNow'
 import { useUnits } from '../../app/unitsContext'
+import { Card } from '../../components/Card'
 import { Segmented } from '../../components/Segmented'
 import { EmptyState } from '../../components/States'
 import { WorkspaceMessage } from '../../components/WorkspaceMessage'
-import type { DailyPoint, Forecast, HourlyPoint } from '../../types/weather'
+import type { DailyPoint, Forecast } from '../../types/weather'
 import { LOWER_CONFIDENCE_FROM_DAY, splitByConfidence, upcomingHours } from '../../utils/forecast'
 import { formatLatLon } from '../../utils/geo'
-import { dayKey, formatClock, formatHour, relativeDay } from '../../utils/time'
+import { formatClock, relativeDay } from '../../utils/time'
 import {
   NO_DATA,
-  compassPoint,
-  formatDuration,
   formatPercent,
   formatPrecipitation,
-  formatPressure,
   formatTemperature,
   formatUv,
-  formatVisibility,
   formatWind,
   UNIT_LABELS,
 } from '../../utils/units'
@@ -29,7 +26,6 @@ import {
   HOURLY_METRICS,
   dailyCharts,
   hourlyCharts,
-  uvCategory,
   type DailyMetric,
   type HourlyMetric,
 } from '../charts/forecastCharts'
@@ -41,6 +37,9 @@ import { SaveToggle } from '../places/SaveToggle'
 import { placeLabel, placeSubtitle } from '../search/place'
 import { SourceNote } from '../weather/SourceNote'
 import { WeatherStatus } from '../weather/WeatherStatus'
+import { DailyOutlook } from '../weather/DailyOutlook'
+import { NowHero } from '../weather/NowHero'
+import { WeatherGrid } from '../weather/WeatherGrid'
 import styles from './Forecasts.module.css'
 import { sunText } from '../../utils/sun'
 import { scrollRegion } from '../../components/scrollRegion'
@@ -107,14 +106,23 @@ function PlaceForecast() {
   )
 }
 
-/** Hourly charts cover a week; the hourly table stays at 48 rows. */
+/** Hourly charts cover a week; the grid above them covers 48 hours. */
 const CHART_HOURS = 7 * 24
-const TABLE_HOURS = 48
+const GRID_HOURS = 48
 
 function ForecastPage({ forecast }: { forecast: Forecast }) {
   const { selected } = useSelection()
+  const { units } = useUnits()
   const now = useNow()
   const { nearTerm, extended } = splitByConfidence(forecast.daily)
+  // Recompute when the hour turns, not on every minute tick.
+  const hourStart = Math.floor(now.getTime() / 3_600_000) * 3_600_000
+  // Two hours beyond the grid, so its last 3 h column is a full total.
+  const gridHours = useMemo(
+    () => upcomingHours(forecast.hourly, new Date(hourStart), GRID_HOURS + 2),
+    [forecast, hourStart],
+  )
+  const subtitle = selected ? placeSubtitle(selected) : ''
 
   return (
     <div className={styles.page}>
@@ -122,139 +130,85 @@ function ForecastPage({ forecast }: { forecast: Forecast }) {
         <div className={styles.headerText}>
           <h2 className={styles.title}>{selected ? placeLabel(selected) : formatLatLon({ lat: forecast.gridLat, lon: forecast.gridLon })}</h2>
           <p className={styles.subtitle}>
-            {selected && placeSubtitle(selected) ? `${placeSubtitle(selected)} · ` : ''}
-            Times are local to this location ({forecast.timezoneAbbreviation}).
+            {subtitle ? `${subtitle} · ` : ''}times local ({forecast.timezoneAbbreviation})
           </p>
         </div>
         {selected && <SaveToggle place={selected} />}
       </header>
 
       {selected && (
-        <section aria-labelledby="warnings-heading" className={styles.block}>
-          <h3 id="warnings-heading" className={styles.blockTitle}>
+        <section aria-labelledby="warnings-heading">
+          <h3 id="warnings-heading" className="visually-hidden">
             Official warnings
           </h3>
           <OfficialWarnings place={selected} timeZone={forecast.timezone} />
         </section>
       )}
 
-      <section aria-labelledby="signals-heading" className={styles.block}>
-        <h3 id="signals-heading" className={styles.blockTitle}>
-          Model signals <span className={styles.blockQualifier}>not warnings</span>
-        </h3>
-        <ModelSignals forecast={forecast} now={now} />
-      </section>
+      <Card heading="Now">
+        <NowHero forecast={forecast} now={now} />
+      </Card>
 
-      <section aria-labelledby="hail-heading" className={styles.block}>
-        <h3 id="hail-heading" className={styles.blockTitle}>
-          Hail risk <span className={styles.blockQualifier}>model-derived index</span>
-        </h3>
-        <HailRisk lat={selected?.lat ?? forecast.gridLat} lon={selected?.lon ?? forecast.gridLon} timeZone={forecast.timezone} now={now} />
-      </section>
+      <WeatherGrid
+        heading={`Next ${Math.min(GRID_HOURS, gridHours.length)} hours`}
+        hours={gridHours}
+        show={GRID_HOURS}
+        daily={forecast.daily}
+        units={units}
+        timeZone={forecast.timezone}
+        now={now}
+      />
 
-      <NowDetails forecast={forecast} now={now} />
-
-      <HourlySection forecast={forecast} now={now} />
-
-      <section aria-labelledby="days-heading" className={styles.block}>
-        <DailySection forecast={forecast} />
+      <Card heading={`${forecast.daily.length}-day outlook`}>
+        <DailyOutlook days={forecast.daily} units={units} timeZone={forecast.timezone} now={now} />
         <details className={styles.tableToggle}>
-          <summary>Table: {forecast.daily.length}-day outlook</summary>
+          <summary>Full table with UV and sun times</summary>
           <div className={styles.scroll} {...scrollRegion('Daily outlook table')}>
             <DailyTable forecast={forecast} nearTerm={nearTerm} extended={extended} now={now} />
           </div>
         </details>
-      </section>
+      </Card>
+
+      <HourlyCharts forecast={forecast} hourStart={hourStart} />
+      <DailyCharts forecast={forecast} />
+
+      <Card heading="Model signals" qualifier="not warnings">
+        <ModelSignals forecast={forecast} now={now} />
+      </Card>
+
+      <Card heading="Hail risk" qualifier="model-derived index">
+        <HailRisk lat={selected?.lat ?? forecast.gridLat} lon={selected?.lon ?? forecast.gridLon} timeZone={forecast.timezone} now={now} />
+      </Card>
 
       <SourceNote source={forecast.source} />
     </div>
   )
 }
 
-/** Everything known about the current hour, beyond the summary on Explore. */
-function NowDetails({ forecast, now }: { forecast: Forecast; now: Date }) {
-  const { units } = useUnits()
-  const tz = forecast.timezone
-  const c = forecast.current
-  const hour = upcomingHours(forecast.hourly, now, 1)[0]
-  const today = forecast.daily[0]
-  const clock = (d: Date | null | undefined) => (d ? formatClock(d, tz, units.clock) : NO_DATA)
-
-  const facts: [string, string][] = [
-    ['Temperature', formatTemperature(c.temperature, units.temperature)],
-    ['Feels like', formatTemperature(c.apparentTemperature, units.temperature)],
-    ['Dew point', formatTemperature(hour?.dewPoint ?? null, units.temperature)],
-    ['Humidity', formatPercent(c.humidity)],
-    ['Wind', `${formatWind(c.windSpeed, units.wind)}${c.windDirection === null ? '' : ` from ${compassPoint(c.windDirection)}`}`],
-    ['Gusts', formatWind(c.windGusts, units.wind)],
-    ['Pressure (sea level)', formatPressure(c.pressure)],
-    ['Cloud cover', formatPercent(c.cloudCover)],
-    ['Visibility', formatVisibility(hour?.visibility ?? null, units)],
-    ['UV index now', hour ? `${formatUv(hour.uvIndex)} · ${uvCategory(hour.uvIndex)}` : NO_DATA],
-    ['Sunrise', sunText(today, 'sunrise', clock)],
-    ['Sunset', sunText(today, 'sunset', clock)],
-    ['Daylight', formatDuration(today?.daylightDuration ?? null)],
-  ]
-
-  return (
-    <section aria-labelledby="now-heading" className={styles.block}>
-      <div className={styles.blockHead}>
-        <h3 id="now-heading" className={styles.blockTitle}>
-          Now in detail
-        </h3>
-        <p className={styles.blockNote}>
-          {describeWeather(c.weatherCode)} · valid {clock(c.time)} · model estimate, not a station reading
-        </p>
-      </div>
-      <dl className={styles.facts}>
-        {facts.map(([label, value]) => (
-          <div key={label} className={styles.fact}>
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-  )
-}
-
-function HourlySection({ forecast, now }: { forecast: Forecast; now: Date }) {
+function HourlyCharts({ forecast, hourStart }: { forecast: Forecast; hourStart: number }) {
   const { units } = useUnits()
   const [metric, setMetric] = useState<HourlyMetric>('temperature')
-  // Recompute when the hour turns, not on every minute tick.
-  const hourStart = Math.floor(now.getTime() / 3_600_000) * 3_600_000
   const chartHours = useMemo(
     () => upcomingHours(forecast.hourly, new Date(hourStart), CHART_HOURS),
     [forecast, hourStart],
   )
-  const tableHours = chartHours.slice(0, TABLE_HOURS)
   const charts = useMemo(
     () => hourlyCharts(metric, { hours: chartHours, timeZone: forecast.timezone, units }),
     [metric, chartHours, forecast.timezone, units],
   )
-
   return (
-    <section aria-labelledby="hours-heading" className={styles.block}>
-      <div className={styles.blockHead}>
-        <h3 id="hours-heading" className={styles.blockTitle}>
-          Hourly, next {Math.round(chartHours.length / 24)} days
-        </h3>
-        <Segmented label="Hourly variable" options={HOURLY_METRICS} value={metric} onChange={setMetric} />
-      </div>
+    <Card
+      heading={`Hourly charts, next ${Math.round(chartHours.length / 24)} days`}
+      actions={<Segmented label="Hourly variable" options={HOURLY_METRICS} value={metric} onChange={setMetric} />}
+    >
       {charts.map((c) => (
         <ChartFrame key={c.title} title={c.title} description={c.description} option={c.option} legend={c.legend} />
       ))}
-      <details className={styles.tableToggle}>
-        <summary>Table: next {tableHours.length} hours</summary>
-        <div className={styles.scroll} {...scrollRegion('Hourly forecast table')}>
-          <HourlyTable forecast={forecast} hours={tableHours} now={now} />
-        </div>
-      </details>
-    </section>
+    </Card>
   )
 }
 
-function DailySection({ forecast }: { forecast: Forecast }) {
+function DailyCharts({ forecast }: { forecast: Forecast }) {
   const { units } = useUnits()
   const [metric, setMetric] = useState<DailyMetric>('temperature')
   const charts = useMemo(
@@ -262,67 +216,14 @@ function DailySection({ forecast }: { forecast: Forecast }) {
     [metric, forecast, units],
   )
   return (
-    <>
-      <div className={styles.blockHead}>
-        <h3 id="days-heading" className={styles.blockTitle}>
-          {forecast.daily.length}-day outlook
-        </h3>
-        <Segmented label="Daily variable" options={DAILY_METRICS} value={metric} onChange={setMetric} />
-      </div>
+    <Card
+      heading={`Daily charts, ${forecast.daily.length} days`}
+      actions={<Segmented label="Daily variable" options={DAILY_METRICS} value={metric} onChange={setMetric} />}
+    >
       {charts.map((c) => (
         <ChartFrame key={c.title} title={c.title} description={c.description} option={c.option} legend={c.legend} />
       ))}
-    </>
-  )
-}
-
-function HourlyTable({ forecast, hours, now }: { forecast: Forecast; hours: HourlyPoint[]; now: Date }) {
-  const { units } = useUnits()
-  const tz = forecast.timezone
-  const u = unitLabels(units)
-
-  return (
-    <table className={styles.table}>
-      <thead>
-        <tr>
-          <th scope="col">Time</th>
-          <th scope="col">Conditions</th>
-          <th scope="col" className={styles.num}>Temp {u.t}</th>
-          <th scope="col" className={styles.num}>Chance of precip. %</th>
-          <th scope="col" className={styles.num}>Precip. {u.p}</th>
-          <th scope="col" className={styles.num}>Wind {u.w}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {hours.map((h, i) => {
-          const startsDay = i === 0 || dayKey(h.time, tz) !== dayKey(hours[i - 1].time, tz)
-          return (
-            <Fragment key={h.time.getTime()}>
-              {startsDay && (
-                <tr className={styles.dayRow}>
-                  <th scope="rowgroup" colSpan={6}>
-                    {relativeDay(h.time, tz, now)}
-                  </th>
-                </tr>
-              )}
-              <tr>
-                <th scope="row" className={styles.time}>
-                  {formatHour(h.time, tz, units.clock)}
-                </th>
-                <td>{describeWeather(h.weatherCode)}</td>
-                <td className={styles.num}>{bare(formatTemperature(h.temperature, units.temperature, false))}</td>
-                <td className={`${styles.num} ${styles.rain}`}>{bare(formatPercent(h.precipitationProbability))}</td>
-                <td className={styles.num}>{formatPrecipitation(h.precipitation, units.precipitation, false)}</td>
-                <td className={styles.num}>
-                  {formatWind(h.windSpeed, units.wind, false)}
-                  {h.windDirection === null ? '' : ` ${compassPoint(h.windDirection)}`}
-                </td>
-              </tr>
-            </Fragment>
-          )
-        })}
-      </tbody>
-    </table>
+    </Card>
   )
 }
 

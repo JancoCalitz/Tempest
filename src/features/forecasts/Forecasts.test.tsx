@@ -75,7 +75,7 @@ describe('Forecasts page', () => {
     api.fetchForecast.mockResolvedValue(synthetic())
     setup()
     await userEvent.click(screen.getByRole('button', { name: 'pick' }))
-    const now = await screen.findByRole('region', { name: 'Now in detail' })
+    const now = await screen.findByRole('region', { name: 'Now' })
     const value = (label: string) => within(now).getByText(label).nextElementSibling?.textContent
     expect(value('Dew point')).toBe('6 °C')
     expect(value('Visibility')).toBe('Over 10 km')
@@ -128,7 +128,7 @@ describe('Forecasts page', () => {
     api.fetchForecast.mockResolvedValue(synthetic())
     setup()
     await userEvent.click(screen.getByRole('button', { name: 'pick' }))
-    const hours = await screen.findByRole('region', { name: 'Hourly, next 7 days' })
+    const hours = await screen.findByRole('region', { name: 'Hourly charts, next 7 days' })
 
     expect(within(hours).getByRole('radio', { name: 'Temperature' })).toBeChecked()
     expect(within(hours).getByRole('img', { name: /Hourly temperature for the next 7 days, from 10 to 22 °C/ })).toBeInTheDocument()
@@ -144,21 +144,24 @@ describe('Forecasts page', () => {
     expect(screen.getByRole('heading', { name: 'Choose a location' })).toBeInTheDocument()
   })
 
-  it('shows 48 hours grouped by local day', async () => {
+  it('shows the next 48 hours across, grouped by local day', async () => {
     api.fetchForecast.mockResolvedValue(synthetic())
     setup()
     await userEvent.click(screen.getByRole('button', { name: 'pick' }))
 
     expect(await screen.findByRole('heading', { name: 'London' })).toBeInTheDocument()
-    expect(screen.getByText(/England, United Kingdom · Times are local to this location \(GMT\)/)).toBeInTheDocument()
+    expect(screen.getByText('England, United Kingdom · times local (GMT)')).toBeInTheDocument()
 
-    const hours = screen.getByRole('region', { name: 'Hourly, next 7 days' })
-    expect(within(hours).getByText('Table: next 48 hours')).toBeInTheDocument()
-    const groups = within(hours).getAllByRole('rowheader').filter((th) => th.getAttribute('scope') === 'rowgroup')
-    expect(groups.map((g) => g.textContent)).toEqual(['Today', 'Tomorrow', 'Wed 16 Dec'])
-    // 09:00 today → 48 hourly rows.
-    expect(within(hours).getAllByRole('rowheader').filter((th) => th.getAttribute('scope') === 'row')).toHaveLength(48)
-    expect(within(hours).getAllByText('—').length).toBeGreaterThan(0) // null chances stay dashes
+    const grid = screen.getByRole('region', { name: 'Next 48 hours' })
+    const days = within(grid).getAllByRole('columnheader').filter((th) => th.getAttribute('scope') === 'colgroup')
+    expect(days.map((d) => d.textContent)).toEqual(['Today', 'Tomorrow', 'Wed 16 Dec'])
+    const hourHeads = () => within(grid).getAllByRole('columnheader').filter((th) => th.getAttribute('scope') === 'col')
+    // 3 h columns by default: 09:00 today onwards, on the hours divisible by three.
+    expect(hourHeads()).toHaveLength(16)
+    expect(within(grid).getByText('total over 3 h')).toBeInTheDocument()
+    await userEvent.click(within(grid).getByRole('radio', { name: '1 h' }))
+    expect(hourHeads()).toHaveLength(48)
+    expect(within(grid).getAllByText('—').length).toBeGreaterThan(0) // null chances stay dashes
   })
 
   it('separates days beyond the first week as lower confidence', async () => {
@@ -167,6 +170,8 @@ describe('Forecasts page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'pick' }))
 
     const outlook = await screen.findByRole('region', { name: '16-day outlook' })
+    expect(within(within(outlook).getByRole('list', { name: 'Day by day' })).getAllByRole('listitem')).toHaveLength(7)
+    expect(within(within(outlook).getByRole('list', { name: 'Days with lower confidence' })).getAllByRole('listitem')).toHaveLength(9)
     const [, nearTerm, extended] = within(outlook).getAllByRole('rowgroup')
     expect(within(nearTerm).getAllByRole('row')).toHaveLength(7)
     expect(within(extended).getByText('Days 8–16: lower confidence')).toBeInTheDocument()

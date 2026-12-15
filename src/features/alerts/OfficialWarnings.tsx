@@ -29,6 +29,7 @@ const CONNECTED = new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(
 export function OfficialWarnings({ place, timeZone, level = 'h4' }: OfficialWarningsProps) {
   const [attempt, setAttempt] = useState(0)
   const state = useWarnings(place, attempt)
+  const now = useNow()
   const tz = timeZone ?? place.timezone ?? 'UTC'
 
   if (state.status === 'loading') {
@@ -57,14 +58,38 @@ export function OfficialWarnings({ place, timeZone, level = 'h4' }: OfficialWarn
     )
   }
 
+  // Nothing in force anywhere: one quiet line per source, the fine print folded away.
+  const quiet = state.outcomes.every((o) => o.status === 'ok' && o.alerts.every((a) => a.until && a.until <= now))
+  const disclaimer = (
+    <p className={styles.note}>
+      Tempest is not a warning authority. Always follow official warnings and local emergency guidance.
+    </p>
+  )
   return (
     <div className={styles.warnings}>
       {state.outcomes.map((o) => (
-        <SourceBlock key={o.source.id} outcome={o} tz={tz} level={level} onRetry={() => setAttempt((n) => n + 1)} />
+        <SourceBlock
+          key={o.source.id}
+          outcome={o}
+          tz={tz}
+          level={level}
+          quiet={quiet}
+          onRetry={() => setAttempt((n) => n + 1)}
+        />
       ))}
-      <p className={styles.note}>
-        Tempest is not a warning authority. Always follow official warnings and local emergency guidance.
-      </p>
+      {quiet ? (
+        <details className={styles.about}>
+          <summary>About these warnings</summary>
+          {state.outcomes.map((o) => (
+            <p key={o.source.id} className={styles.note}>
+              {o.source.authority}: {o.source.attribution}
+            </p>
+          ))}
+          {disclaimer}
+        </details>
+      ) : (
+        disclaimer
+      )}
     </div>
   )
 }
@@ -73,11 +98,14 @@ function SourceBlock({
   outcome,
   tz,
   level,
+  quiet,
   onRetry,
 }: {
   outcome: SourceOutcome
   tz: string
   level: 'h3' | 'h4'
+  /** No source has anything in force: show a single line and leave the attribution to the parent. */
+  quiet: boolean
   onRetry: () => void
 }) {
   const now = useNow()
@@ -101,7 +129,11 @@ function SourceBlock({
         </div>
       ) : alerts.length === 0 ? (
         <p className={styles.none}>
-          No active warnings from {source.authority} for this location.
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true" focusable="false">
+            <circle cx="8" cy="8" r="6.5" />
+            <path d="M5 8.2l2 2 4-4.4" />
+          </svg>
+          <span>No active warnings from {source.authority} for this location.</span>
         </p>
       ) : (
         <ul className={styles.list}>
@@ -117,7 +149,8 @@ function SourceBlock({
         <a href={source.link} target="_blank" rel="noreferrer">
           {source.authority}
         </a>
-        {outcome.status === 'ok' && ` · checked ${formatAge(outcome.retrievedAt, now)}`} · {source.attribution}
+        {outcome.status === 'ok' && ` · checked ${formatAge(outcome.retrievedAt, now)}`}
+        {!quiet && ` · ${source.attribution}`}
       </p>
     </section>
   )
