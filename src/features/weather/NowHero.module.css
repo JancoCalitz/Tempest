@@ -1,0 +1,82 @@
+.hero {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+}
+
+.icon {
+  display: inline-flex;
+  color: var(--signal);
+}
+
+.temperature {
+  font-family: var(--font-mono);
+  font-size: 3rem;
+  font-weight: var(--weight-medium);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-1);
+}
+
+.unit {
+  margin-left: 2px;
+  font-size: var(--text-lg);
+  vertical-align: top;
+  color: var(--text-2);
+}
+
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.condition {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-medium);
+  color: var(--text-1);
+}
+
+.sub {
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: var(--space-3) var(--space-4);
+  margin: 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.fact dt {
+  font-size: var(--text-xs);
+  color: var(--text-3);
+}
+
+.fact dd {
+  margin: 2px 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--text-1);
+}
+
+.wind {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.meta {
+  font-size: var(--text-xs);
+  color: var(--text-3);
+}

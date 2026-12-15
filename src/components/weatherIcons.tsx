@@ -28,7 +28,7 @@ const CLOUD = <path d="M5.8 15.5h8.6a3.1 3.1 0 0 0 0-6.2 4.4 4.4 0 0 0-8.4 1.2 2
 const SMALL_CLOUD = <path d="M7 16.5h7.2a2.6 2.6 0 0 0 0-5.2 3.7 3.7 0 0 0-7 1 2.1 2.1 0 0 0-.2 4.2z" />
 
 /** The sky for one hour; null code shows nothing (the caller shows "no data"). */
-export function SkyIcon({ code, day }: { code: number | null; day: boolean }) {
+export function SkyIcon({ code, day, size = 20 }: { code: number | null; day: boolean; size?: number }) {
   if (code === null) return null
   const kind = skyKind(code)
   if (!kind) return null
@@ -36,8 +36,8 @@ export function SkyIcon({ code, day }: { code: number | null; day: boolean }) {
   return (
     <svg
       className="sky-icon"
-      width="20"
-      height="20"
+      width={size}
+      height={size}
       viewBox="0 0 20 20"
       fill="none"
       stroke="currentColor"
