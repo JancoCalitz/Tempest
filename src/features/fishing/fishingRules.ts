@@ -1,6 +1,7 @@
 import type { MarineHour, OffshoreSample } from '../../types/marine'
 import type { OfficialAlert } from '../../types/warnings'
 import type { DailyPoint } from '../../types/weather'
+import { isDaylight } from '../../utils/sun'
 import { browserStorage } from '../../utils/storage'
 
 /**
@@ -84,17 +85,6 @@ export function inForce(alert: OfficialAlert, time: Date): boolean {
   const onset = alert.onset?.getTime() ?? -Infinity
   const until = alert.until?.getTime() ?? Infinity
   return onset < end && until > start
-}
-
-// ------------------------------------------------------------- daylight
-
-/** True between sunrise and sunset, false outside, null when the day's times are unknown. */
-export function isDaylight(time: Date, days: DailyPoint[]): boolean | null {
-  const t = time.getTime() + 1_800_000 // the middle of the hour
-  // The local day the hour falls in: the last one starting at or before it.
-  const day = days.filter((d) => d.date.getTime() <= t).at(-1)
-  if (!day || t - day.date.getTime() >= 25 * 3_600_000 || !day.sunrise || !day.sunset) return null
-  return t >= day.sunrise.getTime() && t < day.sunset.getTime()
 }
 
 // ------------------------------------------------------------ open sea

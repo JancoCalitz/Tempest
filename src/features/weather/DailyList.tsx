@@ -1,5 +1,6 @@
 import { useNow } from '../../app/useNow'
 import { useUnits } from '../../app/unitsContext'
+import { SkyIcon } from '../../components/weatherIcons'
 import type { DailyPoint, Forecast } from '../../types/weather'
 import { relativeDay } from '../../utils/time'
 import { formatPercent, formatTemperature } from '../../utils/units'
@@ -31,7 +32,15 @@ export function DailyList({ forecast, days }: { forecast: Forecast; days?: Daily
             <th scope="row" className={styles.day}>
               {relativeDay(d.date, forecast.timezone, now)}
             </th>
-            <td className={styles.conditions}>{describeWeather(d.weatherCode)}</td>
+            <td className={styles.conditions}>
+              <span className={styles.sky}>
+                {/* The words beside it carry the meaning. */}
+                <span className={styles.icon} aria-hidden="true">
+                  {d.weatherCode !== null && <SkyIcon code={d.weatherCode} day />}
+                </span>
+                {describeWeather(d.weatherCode)}
+              </span>
+            </td>
             <td className={styles.rain}>{formatPercent(d.precipitationProbabilityMax)}</td>
             <td className={styles.low}>{formatTemperature(d.temperatureMin, units.temperature, false)}</td>
             <td className={styles.high}>{formatTemperature(d.temperatureMax, units.temperature, false)}</td>

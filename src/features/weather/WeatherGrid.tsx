@@ -4,6 +4,7 @@ import { Segmented } from '../../components/Segmented'
 import { DirectionArrow, SkyIcon } from '../../components/weatherIcons'
 import { scrollRegion } from '../../components/scrollRegion'
 import type { DailyPoint, HourlyPoint } from '../../types/weather'
+import { isDaylight } from '../../utils/sun'
 import { formatHour, relativeDay } from '../../utils/time'
 import {
   NO_DATA,
@@ -38,13 +39,6 @@ function level(value: number | null, steps: number[]): number {
   return value === null ? 0 : steps.filter((s) => value >= s).length
 }
 
-function isDay(t: Date, days: DailyPoint[]): boolean {
-  const day = days.filter((d) => d.date.getTime() <= t.getTime()).at(-1)
-  if (!day?.sunrise || !day.sunset) return true
-  const mid = t.getTime() + 1_800_000
-  return mid >= day.sunrise.getTime() && mid < day.sunset.getTime()
-}
-
 interface Props {
   heading: string
   /** May run past `show`, so the last 3 h column has all its hours to add up. */
@@ -74,7 +68,7 @@ export function WeatherGrid({ heading, hours, show = hours.length, daily, units,
         day: relativeDay(h.time, tz, now),
         rain: !whole || rain.some((v) => v === null) ? null : rain.reduce<number>((a, v) => a + (v ?? 0), 0),
         chance: !whole || chance.some((v) => v === null) ? null : Math.max(...(chance as number[])),
-        daylight: isDay(h.time, daily),
+        daylight: isDaylight(h.time, daily) ?? true,
       }
     })
   const days: { label: string; span: number }[] = []

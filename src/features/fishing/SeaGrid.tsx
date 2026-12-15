@@ -16,7 +16,8 @@ import {
   waveUnit,
   type UnitPreferences,
 } from '../../utils/units'
-import { STATUS_TEXT, isDaylight, type FishingLimits, type HourCheck, type HourStatus, type TideTurn } from './fishingRules'
+import { isDaylight } from '../../utils/sun'
+import { STATUS_TEXT, type FishingLimits, type HourCheck, type HourStatus, type TideTurn } from './fishingRules'
 import styles from '../../components/HourGrid.module.css'
 
 export type GridStep = 1 | 3

@@ -7,7 +7,6 @@ import {
   LIMITS_STORAGE_KEY,
   checkHour,
   inForce,
-  isDaylight,
   isMarineWarning,
   loadLimits,
   openSea,
@@ -15,6 +14,7 @@ import {
   tideTurns,
   windows,
 } from './fishingRules'
+import { isDaylight } from '../../utils/sun'
 
 const H = 3_600_000
 const T0 = Date.UTC(2026, 11, 14, 0) // midnight UTC

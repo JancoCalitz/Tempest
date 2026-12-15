@@ -76,7 +76,7 @@ describe('current conditions', () => {
 
     const now = screen.getByRole('region', { name: 'Now' })
     expect(await within(now).findByText((_, el) => el?.tagName === 'P' && el.textContent === '28°C')).toBeInTheDocument()
-    expect(within(now).getByText('Clear sky')).toBeInTheDocument()
+    expect(within(now).getByText('Clear sky', { selector: 'p' })).toBeInTheDocument()
     expect(within(now).getByText('Feels like 29 °C')).toBeInTheDocument()
     expect(within(now).getByText('8 km/h from NW')).toBeInTheDocument()
     expect(within(now).getByText(/not a station reading/)).toBeInTheDocument()
@@ -90,7 +90,7 @@ describe('current conditions', () => {
     api.fetchForecast.mockResolvedValue(forecast)
     setup()
     await userEvent.click(screen.getByRole('button', { name: 'pick' }))
-    await screen.findByText('Clear sky')
+    await screen.findByText('Clear sky', { selector: 'p' })
 
     await userEvent.click(screen.getByRole('button', { name: 'Imperial' }))
     const now = screen.getByRole('region', { name: 'Now' })
@@ -109,7 +109,7 @@ describe('current conditions', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Wait about 30 seconds.')
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByText('Clear sky')).toBeInTheDocument()
+    expect(await screen.findByText('Clear sky', { selector: 'p' })).toBeInTheDocument()
   })
 
   it('shows a loading state while fetching', async () => {
@@ -128,9 +128,9 @@ describe('hourly and daily in the panel', () => {
     const strip = await screen.findByRole('list', { name: 'Next 3 hours, local time' })
     const items = within(strip).getAllByRole('listitem')
     expect(items.map((li) => li.textContent)).toEqual([
-      'Now17°Chance of precipitation 0%',
-      '01:0016°Chance of precipitation —',
-      '02:00—Chance of precipitation 5%',
+      'NowClear sky17°Chance of precipitation 0%Wind 12 km/h',
+      '01:00Clear sky16°Chance of precipitation —Wind 9 km/h',
+      '02:00Slight rain—Chance of precipitation 5%Wind 6 km/h',
     ])
   })
 
@@ -140,7 +140,14 @@ describe('hourly and daily in the panel', () => {
     await userEvent.click(screen.getByRole('button', { name: 'pick' }))
     const days = await screen.findByRole('region', { name: 'Next 7 days' })
     const rows = within(days).getAllByRole('row').slice(1)
-    expect(rows.map((r) => r.textContent)).toEqual(['TodayOvercast0%14°29°', 'TomorrowOvercast—15°27°'])
+    const cells = rows.map((r) => [within(r).getByRole('rowheader'), ...within(r).getAllByRole('cell').slice(1)].map((c) => c.textContent))
+    expect(cells).toEqual([
+      ['Today', '0%', '14°', '29°'],
+      ['Tomorrow', '—', '15°', '27°'],
+    ])
+    // The icon repeats the words, so only the words are exposed.
+    expect(within(rows[0]).getByText('Overcast', { selector: 'span' })).toBeInTheDocument()
+    expect(within(rows[0]).queryByRole('img')).not.toBeInTheDocument()
     expect(within(days).getByRole('link', { name: /Full forecast/ })).toHaveAttribute('href', '#/forecasts')
   })
 })
