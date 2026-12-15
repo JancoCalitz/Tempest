@@ -3,6 +3,7 @@ import { useSelection } from '../../app/selectionContext'
 import { useNow } from '../../app/useNow'
 import { useUnits } from '../../app/unitsContext'
 import { Card } from '../../components/Card'
+import { Disclosure } from '../../components/Disclosure'
 import { Segmented } from '../../components/Segmented'
 import { EmptyState } from '../../components/States'
 import { WorkspaceMessage } from '../../components/WorkspaceMessage'
@@ -161,12 +162,11 @@ function ForecastPage({ forecast }: { forecast: Forecast }) {
 
       <Card heading={`${forecast.daily.length}-day outlook`}>
         <DailyOutlook days={forecast.daily} units={units} timeZone={forecast.timezone} now={now} />
-        <details className={styles.tableToggle}>
-          <summary>Full table with UV and sun times</summary>
+        <Disclosure summary="Full table with UV and sun times">
           <div className={styles.scroll} {...scrollRegion('Daily outlook table')}>
             <DailyTable forecast={forecast} nearTerm={nearTerm} extended={extended} now={now} />
           </div>
-        </details>
+        </Disclosure>
       </Card>
 
       <HourlyCharts forecast={forecast} hourStart={hourStart} />

@@ -1,8 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { placeKey } from '../../app/savedPlacesStorage'
 import { useSelection } from '../../app/selectionContext'
 import { useUnits } from '../../app/unitsContext'
 import { Button } from '../../components/Button'
+import { Card } from '../../components/Card'
+import { Disclosure } from '../../components/Disclosure'
 import { EmptyState, ErrorState, LoadingState } from '../../components/States'
 import { WorkspaceMessage } from '../../components/WorkspaceMessage'
 import { LEAD_DAYS, VERIFICATION_DAYS, fetchDailyHistory, fetchVerification, verificationWindow } from '../../services/history'
@@ -91,25 +93,28 @@ function PlaceInsights({ place }: { place: Place }) {
         <h2 className={styles.title}>{placeLabel(place)}</h2>
         <p className={styles.subtitle}>
           {placeSubtitle(place) ? `${placeSubtitle(place)} · ` : ''}
-          History from ERA5 reanalysis: observations blended with a weather model on a 0.25° grid (about 25 km),
-          not readings from a weather station.
+          history from ERA5 reanalysis, not a weather station
         </p>
       </header>
 
-      <section aria-labelledby="months-heading" className={styles.block}>
-        <h3 id="months-heading" className={styles.blockTitle}>
-          Last 12 months
-        </h3>
-        <NormalsControl
-          stored={normals}
-          fromBrowser={Boolean(stored)}
-          state={fetched}
-          onLoad={() => setNormalsAttempt((n) => (n ?? 0) + 1)}
-        />
-        {recent.status === 'loading' && <LoadingState label="Loading ERA5 history" />}
-        {recent.status === 'error' && <ErrorState title="History unavailable" message={failure(recent)} onRetry={retry} />}
-        {recent.status === 'ready' && <Recent history={recent.value} normals={normals?.normals ?? null} />}
-      </section>
+      {recent.status === 'ready' ? (
+        <Recent history={recent.value} normals={normals?.normals ?? null}>
+          <NormalsControl
+            stored={normals}
+            fromBrowser={Boolean(stored)}
+            state={fetched}
+            onLoad={() => setNormalsAttempt((n) => (n ?? 0) + 1)}
+          />
+        </Recent>
+      ) : (
+        <Card heading="Last 12 months">
+          {recent.status === 'error' ? (
+            <ErrorState title="History unavailable" message={failure(recent)} onRetry={retry} />
+          ) : (
+            <LoadingState label="Loading ERA5 history" />
+          )}
+        </Card>
+      )}
 
       <Verification place={place} today={today} />
 
@@ -145,9 +150,8 @@ function NormalsControl({
   return (
     <div className={styles.normals}>
       <p>
-        Differences from normal need the {REFERENCE.label} average for this grid cell. That is 30 years of daily
-        data, about 800 of the 10,000 free Open-Meteo requests a day, so it loads only when you ask. It is then
-        saved in this browser.
+        See how each month compares with the {REFERENCE.label} average. This uses about 800 of the 10,000 free
+        Open-Meteo requests a day, once; the result is saved in this browser.
       </p>
       {state.status === 'loading' ? (
         <p className={styles.note} role="status">
@@ -177,7 +181,15 @@ function units3(units: UnitPreferences) {
   }
 }
 
-function Recent({ history, normals }: { history: Parameters<typeof monthlyStats>[0]; normals: MonthlyNormal[] | null }) {
+function Recent({
+  history,
+  normals,
+  children,
+}: {
+  history: Parameters<typeof monthlyStats>[0]
+  normals: MonthlyNormal[] | null
+  children: ReactNode
+}) {
   const { units } = useUnits()
   const stats = useMemo(() => monthlyStats(history), [history])
   const months = useMemo(() => recentMonths(stats, 12), [stats])
@@ -185,7 +197,12 @@ function Recent({ history, normals }: { history: Parameters<typeof monthlyStats>
   const seasonList = useMemo(() => seasons(stats, normals, 4), [stats, normals])
   const { t, p, pd } = units3(units)
 
-  if (!months.length) return <p className={styles.note}>ERA5 has no complete months for this cell yet.</p>
+  if (!months.length)
+    return (
+      <Card heading="Last 12 months">
+        <p className={styles.note}>ERA5 has no complete months for this cell yet.</p>
+      </Card>
+    )
 
   const temp = (v: number | null) => (v === null ? NO_DATA : convertTemperature(v, units.temperature).toFixed(1))
   const tempDiff = (v: number | null) => (v === null ? NO_DATA : signed(convertTemperatureDelta(v, units.temperature)))
@@ -217,54 +234,70 @@ function Recent({ history, normals }: { history: Parameters<typeof monthlyStats>
     </thead>
   )
   const last = months[months.length - 1]
+  const lastNormal = normals?.[last.month - 1]
+  const lastDiff = temperatureAnomaly(last.temperature, lastNormal?.temperature ?? null)
+  const lastPct = precipitationPercent(last.precipitation, lastNormal?.precipitation ?? null)
+  const latest = [
+    last.temperature === null ? '' : `${temp(last.temperature)} ${t} on average${lastDiff === null ? '' : ` (${tempDiff(lastDiff)} from the ${REFERENCE.label} average)`}`,
+    last.precipitation === null ? '' : `${rain(last.precipitation)} ${p} of rain and snow${lastPct === null ? '' : ` (${pct(lastPct)} of average)`}`,
+  ].filter(Boolean)
 
   return (
     <>
-      <div className={styles.charts}>
-        {charts.map((c) => (
-          <ChartFrame key={c.title} title={c.title} description={c.description} option={c.option} legend={c.legend} height={200} />
-        ))}
-      </div>
-      <details className={styles.tableToggle}>
-        <summary>Table: months{normals ? ` compared with ${REFERENCE.label}` : ''}</summary>
-        <div className={styles.scroll} {...scrollRegion('Monthly table')}>
-          <table className={styles.table}>
-            <caption className={styles.caption}>Monthly temperature and precipitation</caption>
-            {head('Month')}
-            <tbody>
-              {months.map((m) => {
-                const n = normals?.[m.month - 1]
-                return row(monthLabel(m), m.temperature, n?.temperature ?? null, m.precipitation, n?.precipitation ?? null)
-              })}
-            </tbody>
-          </table>
+      <Card heading="Last 12 months">
+        {latest.length > 0 && (
+          <p className={styles.lead}>
+            <strong>{monthLabel(last)}:</strong> {latest.join(', ')}.
+          </p>
+        )}
+        {children}
+        <div className={styles.charts}>
+          {charts.map((c) => (
+            <ChartFrame key={c.title} title={c.title} description={c.description} option={c.option} legend={c.legend} height={200} />
+          ))}
         </div>
-      </details>
-      <p className={styles.note}>
-        Local calendar months for the ERA5 cell at {gridText(history.grid)}. ERA5 runs about 5 days behind, so the
-        latest complete month is {monthLabel(last)}; partial months are left out, never estimated.{' '}
-        <a href={history.url} target="_blank" rel="noreferrer">
-          Data request
-        </a>
-      </p>
+        <Disclosure summary={`Table: months${normals ? ` compared with ${REFERENCE.label}` : ''}`}>
+          <div className={styles.scroll} {...scrollRegion('Monthly table')}>
+            <table className={styles.table}>
+              <caption className={styles.caption}>Monthly temperature and precipitation</caption>
+              {head('Month')}
+              <tbody>
+                {months.map((m) => {
+                  const n = normals?.[m.month - 1]
+                  return row(monthLabel(m), m.temperature, n?.temperature ?? null, m.precipitation, n?.precipitation ?? null)
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Disclosure>
+        <p className={styles.note}>
+          ERA5 blends observations with a weather model on a 0.25° grid (about 25 km). Local calendar months for the cell at {gridText(history.grid)}. ERA5 runs about 5 days behind, so the
+          latest complete month is {monthLabel(last)}; partial months are left out, never estimated.{' '}
+          <a href={history.url} target="_blank" rel="noreferrer">
+            Data request
+          </a>
+        </p>
 
-      <h3 className={styles.blockTitle}>Seasons</h3>
-      {seasonList.length ? (
-        <div className={styles.scroll} {...scrollRegion('Seasons table')}>
-          <table className={styles.table}>
-            <caption className={styles.caption}>
-              The last {seasonList.length} complete seasons, named by their months so they read the same in both
-              hemispheres.
-            </caption>
-            {head('Season')}
-            <tbody>
-              {seasonList.map((s) => row(s.label, s.temperature, s.normalTemperature, s.precipitation, s.normalPrecipitation))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <p className={styles.note}>No complete season in the loaded months yet.</p>
-      )}
+      </Card>
+
+      <Card heading="Seasons">
+        {seasonList.length ? (
+          <div className={styles.scroll} {...scrollRegion('Seasons table')}>
+            <table className={styles.table}>
+              <caption className={styles.caption}>
+                The last {seasonList.length} complete seasons, named by their months so they read the same in both
+                hemispheres.
+              </caption>
+              {head('Season')}
+              <tbody>
+                {seasonList.map((s) => row(s.label, s.temperature, s.normalTemperature, s.precipitation, s.normalPrecipitation))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className={styles.note}>No complete season in the loaded months yet.</p>
+        )}
+      </Card>
     </>
   )
 }
@@ -277,20 +310,36 @@ function Verification({ place, today }: { place: Place; today: Date }) {
   const chart = useMemo(() => (summary ? verificationChart(summary.scores, units) : null), [summary, units])
   const { t } = units3(units)
   const window = verificationWindow(today)
+  // The headline: the shortest and longest lead times that have a score.
+  const withScore = summary?.scores.filter((x) => x.mae !== null) ?? []
+  const scored = withScore.length > 1 ? [withScore[0], withScore[withScore.length - 1]] : withScore
   const delta = (v: number | null, digits = 2, sign = false) =>
     v === null ? NO_DATA : sign ? signed(convertTemperatureDelta(v, units.temperature), digits) : convertTemperatureDelta(v, units.temperature).toFixed(digits)
 
   return (
-    <section aria-labelledby="verify-heading" className={styles.block}>
-      <h3 id="verify-heading" className={styles.blockTitle}>
-        How recent forecasts did
-      </h3>
+    <Card heading="How recent forecasts did" qualifier="temperature">
       {state.status === 'loading' && <LoadingState label="Loading archived forecasts" />}
       {state.status === 'error' && (
         <ErrorState title="Verification unavailable" message={failure(state)} onRetry={() => setAttempt((n) => n + 1)} />
       )}
       {state.status === 'ready' && summary && chart && (
         <>
+          {scored.length > 0 && (
+            <p className={styles.lead}>
+              {scored.map((x, i) => (
+                <span key={x.lead}>
+                  {i === 0 ? 'Forecasts issued ' : '; '}
+                  <strong>{x.lead === 1 ? '1 day' : `${x.lead} days`}</strong> ahead
+                  {i === 0 ? ' missed by ' : ', by '}
+                  <strong>
+                    {delta(x.mae, 1)} {t}
+                  </strong>
+                  {i === 0 && ' on average'}
+                </span>
+              ))}
+              . Compared with ERA5 reanalysis, not a thermometer.
+            </p>
+          )}
           <ChartFrame title={chart.title} description={chart.description} option={chart.option} legend={chart.legend} height={200} />
           <div className={styles.scroll} {...scrollRegion('Verification table')}>
             <table className={styles.table}>
@@ -322,35 +371,37 @@ function Verification({ place, today }: { place: Place; today: Date }) {
               </tbody>
             </table>
           </div>
-          <div className={styles.prose}>
-            <p>
-              <strong>Method.</strong> Forecasts are Open-Meteo’s best-match hourly temperature as issued 1 to{' '}
-              {LEAD_DAYS} days (24 to {LEAD_DAYS * 24} hours) before each hour, from its Previous Runs archive. Each is
-              compared with ERA5 for the same hour, over the {VERIFICATION_DAYS} days to {window.end}; hours ERA5 has
-              not reached yet are left out. Mean absolute error is the average size of the miss; bias is the average
-              of forecast minus ERA5, so a positive bias means forecasts ran warm.
-            </p>
-            <p>
-              <strong>Limits.</strong> ERA5 is a reanalysis, not a thermometer reading, and its cell (
-              {gridText(state.value.referenceGrid)}) is coarser than the forecast’s ({gridText(state.value.forecastGrid)}
-              ), so part of each difference is the grid, not the forecast. Hours in a row are not independent, so the
-              hour counts overstate how much evidence there is; the number of days is the fairer guide. One place and
-              one month say little about a model in general.
-            </p>
-            <p>
-              Tempest does not keep its own forecast archive: it has no server, and the provider’s archive (from 2024)
-              already records forecasts as issued.{' '}
-              <a href={state.value.urls.forecasts} target="_blank" rel="noreferrer">
-                Forecast request
-              </a>{' '}
-              ·{' '}
-              <a href={state.value.urls.reference} target="_blank" rel="noreferrer">
-                ERA5 request
-              </a>
-            </p>
-          </div>
+          <Disclosure summary="Method and limits">
+            <div className={styles.prose}>
+              <p>
+                <strong>Method.</strong> Forecasts are Open-Meteo’s best-match hourly temperature as issued 1 to{' '}
+                {LEAD_DAYS} days (24 to {LEAD_DAYS * 24} hours) before each hour, from its Previous Runs archive. Each is
+                compared with ERA5 for the same hour, over the {VERIFICATION_DAYS} days to {window.end}; hours ERA5 has
+                not reached yet are left out. Mean absolute error is the average size of the miss; bias is the average
+                of forecast minus ERA5, so a positive bias means forecasts ran warm.
+              </p>
+              <p>
+                <strong>Limits.</strong> ERA5 is a reanalysis, not a thermometer reading, and its cell (
+                {gridText(state.value.referenceGrid)}) is coarser than the forecast’s ({gridText(state.value.forecastGrid)}
+                ), so part of each difference is the grid, not the forecast. Hours in a row are not independent, so the
+                hour counts overstate how much evidence there is; the number of days is the fairer guide. One place and
+                one month say little about a model in general.
+              </p>
+              <p>
+                Tempest does not keep its own forecast archive: it has no server, and the provider’s archive (from 2024)
+                already records forecasts as issued.{' '}
+                <a href={state.value.urls.forecasts} target="_blank" rel="noreferrer">
+                  Forecast request
+                </a>{' '}
+                ·{' '}
+                <a href={state.value.urls.reference} target="_blank" rel="noreferrer">
+                  ERA5 request
+                </a>
+              </p>
+            </div>
+          </Disclosure>
         </>
       )}
-    </section>
+    </Card>
   )
 }
