@@ -1,9 +1,14 @@
-import { useId, useState, type KeyboardEvent } from 'react'
+import { useCallback, useId, useState, type KeyboardEvent } from 'react'
+import { useSavedPlaces } from '../../app/savedPlacesContext'
 import { useSelection } from '../../app/selectionContext'
 import type { Place } from '../../types/weather'
-import { placeSubtitle } from './place'
+import { formatLatLon } from '../../utils/geo'
+import { placeLabel, placeSubtitle } from './place'
+import { useLocate } from './useLocate'
 import { usePlaceSearch } from './usePlaceSearch'
 import styles from './SearchField.module.css'
+
+type Option = { kind: 'locate' } | { kind: 'saved' | 'result'; place: Place }
 
 interface SearchFieldProps {
   /** Floating variant sits over the globe on mobile. */
@@ -14,37 +19,53 @@ interface SearchFieldProps {
 
 /**
  * Location search as an ARIA 1.2 combobox: type to search, arrow keys to
- * move, Enter to choose, Escape to close.
+ * move, Enter to choose, Escape to close. Before anything is typed it offers
+ * the device's location and the saved places.
  */
 export function SearchField({ floating = false, onChosen }: SearchFieldProps) {
-  const { select } = useSelection()
-  const [query, setQuery] = useState('')
+  const { selected, select } = useSelection()
+  const { places: saved } = useSavedPlaces()
+  const [query, setQuery] = useState(selected?.name ?? '')
+  // The field follows the selected place, wherever it was chosen.
+  const [shown, setShown] = useState(selected)
+  if (shown !== selected) {
+    setShown(selected)
+    setQuery(selected?.name ?? '')
+  }
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
-  const { state, retry } = usePlaceSearch(query)
+  // Nothing typed since the last choice: offer shortcuts instead of searching.
+  const browsing = query.trim() === '' || query === selected?.name
+  const { state, retry } = usePlaceSearch(browsing ? '' : query)
   const id = useId()
   const listId = `${id}-list`
 
-  const results = state.status === 'done' ? state.results : []
-  const showPopup = open && state.status !== 'idle'
-
-  const choose = (place: Place) => {
+  const choose = useCallback((place: Place) => {
     select(place)
     setQuery(place.name ?? '')
     setOpen(false)
     setActive(-1)
     onChosen?.(place)
-  }
+  }, [select, onChosen])
+  const { state: located, locate } = useLocate(choose)
+
+  const results = state.status === 'done' ? state.results : []
+  const options: Option[] = browsing
+    ? [{ kind: 'locate' }, ...saved.map((place): Option => ({ kind: 'saved', place }))]
+    : results.map((place): Option => ({ kind: 'result', place }))
+  const showPopup = open && (browsing || state.status !== 'idle')
+  const pick = (o: Option) => (o.kind === 'locate' ? locate() : choose(o.place))
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'ArrowDown' && results.length) {
+    if (e.key === 'ArrowDown' && options.length) {
       setOpen(true)
-      setActive((i) => (i + 1) % results.length)
-    } else if (e.key === 'ArrowUp' && results.length) {
+      setActive((i) => (i + 1) % options.length)
+    } else if (e.key === 'ArrowUp' && options.length) {
       setOpen(true)
-      setActive((i) => (i <= 0 ? results.length - 1 : i - 1))
-    } else if (e.key === 'Enter' && showPopup && results.length) {
-      choose(results[Math.max(active, 0)])
+      setActive((i) => (i <= 0 ? options.length - 1 : i - 1))
+    } else if (e.key === 'Enter' && showPopup && options.length) {
+      // Shortcuts need a deliberate move to them; the top search result does not.
+      if (active >= 0 || !browsing) pick(options[Math.max(active, 0)])
     } else if (e.key === 'Escape') {
       if (open) setOpen(false)
       else setQuery('')
@@ -78,13 +99,21 @@ export function SearchField({ floating = false, onChosen }: SearchFieldProps) {
           setOpen(true)
           setActive(-1)
         }}
-        onFocus={() => setOpen(true)}
+        onFocus={(e) => {
+          setOpen(true)
+          e.target.select()
+        }}
         // Delay so a click on a result lands before the list closes.
         onBlur={() => window.setTimeout(() => setOpen(false), 120)}
         onKeyDown={onKeyDown}
       />
 
       <div className={styles.popup} hidden={!showPopup}>
+        {browsing && located.status !== 'idle' && (
+          <p className={styles.message} role={located.status === 'error' ? 'alert' : 'status'}>
+            {located.status === 'error' ? located.message : 'Finding your location…'}
+          </p>
+        )}
         {state.status === 'loading' && (
           <p className={styles.message} role="status">
             Searching…
@@ -104,20 +133,32 @@ export function SearchField({ floating = false, onChosen }: SearchFieldProps) {
           </p>
         )}
         <ul id={listId} role="listbox" aria-label="Places" className={styles.list}>
-          {results.map((place, i) => (
+          {options.map((o, i) => (
             <li
-              key={`${place.lat},${place.lon},${i}`}
+              key={o.kind === 'locate' ? 'locate' : `${o.place.lat},${o.place.lon},${i}`}
               id={`${id}-opt-${i}`}
               role="option"
               aria-selected={i === active}
               className={styles.option}
               // Keep focus in the input while choosing with the mouse.
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => choose(place)}
+              onClick={() => pick(o)}
               onMouseEnter={() => setActive(i)}
             >
-              <span className={styles.name}>{place.name}</span>
-              <span className={styles.subtitle}>{placeSubtitle(place)}</span>
+              {o.kind === 'locate' ? (
+                <>
+                  <span className={styles.name}>Use my location</span>
+                  <span className={styles.subtitle}>Your browser asks first; rounded to about 1 km</span>
+                </>
+              ) : (
+                <>
+                  <span className={styles.name}>{placeLabel(o.place)}</span>
+                  <span className={styles.subtitle}>
+                    {o.kind === 'saved' && 'Saved · '}
+                    {placeSubtitle(o.place) || formatLatLon(o.place)}
+                  </span>
+                </>
+              )}
             </li>
           ))}
         </ul>

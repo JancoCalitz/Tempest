@@ -11,6 +11,9 @@ export function placeKey(p: { lat: number; lon: number }): string {
   return `${p.lat.toFixed(2)},${p.lon.toFixed(2)}`
 }
 
+/** Name for a stored device position. */
+const LAST_KNOWN = 'Last known location'
+
 function text(v: unknown): string | undefined {
   return typeof v === 'string' && v.length > 0 && v.length <= 200 ? v : undefined
 }
@@ -25,12 +28,13 @@ export function toPlace(raw: unknown): Place | null {
   return {
     lat,
     lon,
-    name: text(r.name),
+    // The device may have moved since: only a fresh reading is "My location".
+    name: r.origin === 'device' ? LAST_KNOWN : text(r.name),
     region: text(r.region),
     country: text(r.country),
     countryCode: text(r.countryCode),
     timezone: text(r.timezone),
-    origin: r.origin === 'globe' ? 'globe' : 'search',
+    origin: r.origin === 'globe' || r.origin === 'device' ? r.origin : 'search',
   }
 }
 
