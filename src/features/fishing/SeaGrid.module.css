@@ -1,6 +1,4 @@
 .wrap {
-  /* The surface the grid sits on, so the sticky labels match it. */
-  --grid-surface: var(--ink-0);
   display: grid;
   gap: var(--space-3);
   min-width: 0;
@@ -36,7 +34,8 @@
   position: sticky;
   left: 0;
   z-index: 1;
-  background: var(--grid-surface);
+  /* The surface the grid sits on (set by the parent), so the sticky labels match it. */
+  background: var(--grid-surface, var(--ink-0));
 }
 
 .label {

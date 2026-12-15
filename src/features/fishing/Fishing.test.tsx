@@ -182,6 +182,7 @@ describe('Fishing page', () => {
   it('rechecks and saves when the user changes a limit', async () => {
     await setup()
     const limits = await screen.findByRole('region', { name: 'Your limits' })
+    await userEvent.click(within(limits).getByRole('button', { name: 'Edit limits' }))
     const wind = within(limits).getByLabelText('Highest mean wind')
     const gust = within(limits).getByLabelText('Highest gust')
     await userEvent.clear(wind)
@@ -196,6 +197,7 @@ describe('Fishing page', () => {
   it('flags an out-of-range limit without using it', async () => {
     await setup()
     const limits = await screen.findByRole('region', { name: 'Your limits' })
+    await userEvent.click(within(limits).getByRole('button', { name: 'Edit limits' }))
     const waves = within(limits).getByLabelText('Highest wave height')
     await userEvent.clear(waves)
     await userEvent.type(waves, '50')
@@ -280,6 +282,7 @@ describe('Fishing page', () => {
     expect(within(hours).getByText(/Within your limits:/)).toHaveTextContent('Today 06:00–10:00 (4 h)')
     expect(within(hours).getAllByText('1.4 m · 9 s from SSW').length).toBeGreaterThan(0)
     const limits = screen.getByRole('region', { name: 'Your limits' })
+    await userEvent.click(within(limits).getByRole('button', { name: 'Edit limits' }))
     await userEvent.selectOptions(within(limits).getByLabelText('How far out you go'), '40 km')
     expect(within(hours).getByText(/No stretch of two or more hours/)).toBeInTheDocument()
     await oneHour(hours)
@@ -292,6 +295,28 @@ describe('Fishing page', () => {
     const tides = await screen.findByRole('region', { name: /Tides/ })
     expect(within(tides).getAllByText('High').length).toBeGreaterThan(0)
     expect(within(tides).getByRole('link', { name: 'SA Navy Hydrographic Office' })).toBeInTheDocument()
+  })
+
+  it('answers first: day blocks, a one-line warnings check and the limits folded into one line', async () => {
+    await setup()
+    const days = await screen.findByRole('region', { name: 'The next days at a glance' })
+    const today = within(days).getByRole('article', { name: 'Today' })
+    expect(within(today).getByText('Within your limits')).toBeInTheDocument()
+    // The windy spell 10:00–13:00 splits the day; the longer stretch is the answer.
+    expect(within(today).getByText((_, el) => el?.tagName === 'P' && el.textContent === '13:00–18:00 5 h')).toBeInTheDocument()
+    expect(within(today).getByText(/^Wind 15 km\/h · gusts to 25 · waves 1.0 m · high tide/)).toBeInTheDocument()
+    expect(within(days).getByRole('article', { name: 'Tomorrow' })).toBeInTheDocument()
+    const warnings = screen.getByRole('region', { name: 'Official warnings' })
+    expect(await within(warnings).findByText('No SAWS warning covers this place or its sea forecast point.')).toBeInTheDocument()
+    const limits = screen.getByRole('region', { name: 'Your limits' })
+    expect(within(limits).getByText(/wind up to 25 km\/h · gusts 35 km\/h · waves 1.5 m/)).toBeInTheDocument()
+    expect(within(limits).queryByLabelText('Highest mean wind')).not.toBeInTheDocument()
+    const edit = within(limits).getByRole('button', { name: 'Edit limits' })
+    expect(edit).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(edit)
+    expect(within(limits).getByLabelText('Highest mean wind')).toBeInTheDocument()
+    expect(within(limits).getByRole('button', { name: 'Done' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('About this data')).toBeInTheDocument()
   })
 
   it('shows a week of moon and solunar times, labelled as a traditional guide', async () => {

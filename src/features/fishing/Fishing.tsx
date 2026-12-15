@@ -3,6 +3,7 @@ import { placeKey } from '../../app/savedPlacesStorage'
 import { useSelection } from '../../app/selectionContext'
 import { useNow } from '../../app/useNow'
 import { useUnits } from '../../app/unitsContext'
+import { Button } from '../../components/Button'
 import { EmptyState, ErrorState, LoadingState } from '../../components/States'
 import { WorkspaceMessage } from '../../components/WorkspaceMessage'
 import { MARINE_HOURS, fetchMarine, fetchSecondOpinion } from '../../services/marine'
@@ -22,6 +23,7 @@ import {
   formatVisibility,
   formatWaveHeight,
   formatWind,
+  waveUnit,
   type UnitPreferences,
 } from '../../utils/units'
 import { placeLabel, placeSubtitle } from '../search/place'
@@ -29,6 +31,7 @@ import { SourceNote } from '../weather/SourceNote'
 import { WeatherStatus } from '../weather/WeatherStatus'
 import { LimitsForm } from './LimitsForm'
 import { SeaGrid, type GridStep } from './SeaGrid'
+import { daySummaries, type DaySummary } from './daySummary'
 import { SolunarTimes } from './SolunarTimes'
 import {
   STATUS_TEXT,
@@ -41,6 +44,7 @@ import {
   windows,
   type FishingLimits,
   type HourCheck,
+  type HourStatus,
   type OpenSea,
   type Reason,
 } from './fishingRules'
@@ -159,8 +163,7 @@ function PlaceFishing({ place, forecast }: { place: Place; forecast: Forecast })
         <h2 className={styles.title}>{placeLabel(place)}</h2>
         <p className={styles.subtitle}>
           {placeSubtitle(place) ? `${placeSubtitle(place)} · ` : ''}
-          Sea forecast for the next {MARINE_HOURS} hours, checked against your limits. Times are local (
-          {forecast.timezoneAbbreviation}).
+          next {MARINE_HOURS} hours · times local ({forecast.timezoneAbbreviation})
         </p>
       </header>
       {marine.status === 'loading' && <LoadingState label="Loading the sea forecast" />}
@@ -213,6 +216,7 @@ function SeaPage({ place, forecast, marine }: { place: Place; forecast: Forecast
   const tides = useMemo(() => tideTurns(hours), [hours])
   const [picked, setPicked] = useState<number | null>(null)
   const [step, setStep] = useState<GridStep>(3)
+  const [editing, setEditing] = useState(false)
   const firstWindow = spans.length ? checks.findIndex((c) => c.hour.time.getTime() === spans[0].start.getTime()) : 0
   const selectedIndex = picked !== null && picked < checks.length ? picked : Math.max(0, firstWindow)
   const current = checks[selectedIndex]
@@ -220,23 +224,54 @@ function SeaPage({ place, forecast, marine }: { place: Place; forecast: Forecast
   const when = (d: Date) => `${relativeDay(d, tz, now)} ${formatHour(d, tz, units.clock)}`
   const sea = marine.seaPoint!
 
+  const far = marine.distanceKm !== null && marine.distanceKm > FAR_KM
+  const days = daySummaries(checks, tides, tz)
+
   return (
     <>
-      <section aria-labelledby="marine-warnings-heading" className={styles.block}>
-        <h3 id="marine-warnings-heading" className={styles.blockTitle}>
+      <section aria-labelledby="marine-warnings-heading" className={styles.warningsBar}>
+        <h3 id="marine-warnings-heading" className="visually-hidden">
           Official warnings
         </h3>
         <MarineWarnings state={warnings} when={when} onRetry={() => setWarningsAttempt((n) => n + 1)} />
       </section>
 
-      <section aria-labelledby="limits-heading" className={styles.block}>
-        <h3 id="limits-heading" className={styles.blockTitle}>
-          Your limits
-        </h3>
-        <LimitsForm limits={limits} onChange={setLimits} />
+      {far && (
+        <p className={styles.farNote}>
+          <strong>The nearest sea forecast point is {Math.round(marine.distanceKm!)} km away.</strong> That is far enough
+          that conditions at your launch may differ a lot.
+        </p>
+      )}
+
+      <section aria-label="The next days at a glance" className={styles.days}>
+        {days.map((d) => (
+          <DayBlock key={d.key} day={d} label={relativeDay(d.first, tz, now)} units={units} tz={tz} />
+        ))}
       </section>
 
-      <section aria-labelledby="hours-heading" className={styles.block}>
+      <section aria-labelledby="limits-heading" className={styles.boat}>
+        <div className={styles.boatLine}>
+          <h3 id="limits-heading" className={styles.boatTitle}>
+            Your limits
+          </h3>
+          <p className={styles.boatSummary}>{limitsSummary(limits, units)}</p>
+          <Button
+            size="sm"
+            aria-expanded={editing}
+            aria-controls="limits-form"
+            onClick={() => setEditing((v) => !v)}
+          >
+            {editing ? 'Done' : 'Edit limits'}
+          </Button>
+        </div>
+        {editing && (
+          <div id="limits-form">
+            <LimitsForm limits={limits} onChange={setLimits} />
+          </div>
+        )}
+      </section>
+
+      <section aria-labelledby="hours-heading" className={styles.card}>
         <h3 id="hours-heading" className={styles.blockTitle}>
           Next {checks.length} hours <span className={styles.blockQualifier}>model forecast</span>
         </h3>
@@ -259,6 +294,11 @@ function SeaPage({ place, forecast, marine }: { place: Place; forecast: Forecast
             </>
           )}
         </p>
+        {marine.offshore.length === 0 && (
+          <p className={styles.farNote}>
+            No open-sea points were found around this spot, so only the coastal cell is checked.
+          </p>
+        )}
         <SeaGrid
           checks={checks}
           weather={forecast.hourly}
@@ -286,71 +326,62 @@ function SeaPage({ place, forecast, marine }: { place: Place; forecast: Forecast
         )}
       </section>
 
-      <section aria-labelledby="tides-heading" className={styles.block}>
-        <h3 id="tides-heading" className={styles.blockTitle}>
-          Tides <span className={styles.blockQualifier}>approximate, not for navigation</span>
-        </h3>
-        {tides.length === 0 ? (
-          <p className={styles.note}>The model sent no sea-level values to find high and low water.</p>
-        ) : (
-          <ul className={styles.tides}>
-            {tides.map((t) => (
-              <li key={t.time.getTime()}>
-                <span className={styles.tideKind}>{t.kind === 'high' ? 'High' : 'Low'}</span>{' '}
-                <span className={styles.mono}>about {when(t.time)}</span>{' '}
-                <span className={styles.muted}>
-                  ({t.level >= 0 ? '+' : '−'}
-                  {formatWaveHeight(Math.abs(t.level), units)})
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-        <p className={styles.note}>
-          From the model’s hourly sea level (tide plus storm surge, relative to mean sea level), so times are within
-          about half an hour and heights are rough. Use the{' '}
-          <a href={SANHO_URL} target="_blank" rel="noreferrer">
-            SA Navy Hydrographic Office
-          </a>{' '}
-          tide tables, or your national tide tables, for anything that matters.
-        </p>
-      </section>
+      <div className={styles.pair}>
+          <section aria-labelledby="tides-heading" className={styles.card}>
+          <h3 id="tides-heading" className={styles.blockTitle}>
+            Tides <span className={styles.blockQualifier}>approximate, not for navigation</span>
+          </h3>
+          {tides.length === 0 ? (
+            <p className={styles.note}>The model sent no sea-level values to find high and low water.</p>
+          ) : (
+            <ul className={styles.tides}>
+              {tides.map((t) => (
+                <li key={t.time.getTime()}>
+                  <span className={styles.tideKind}>{t.kind === 'high' ? 'High' : 'Low'}</span>{' '}
+                  <span className={styles.mono}>about {when(t.time)}</span>{' '}
+                  <span className={styles.muted}>
+                    ({t.level >= 0 ? '+' : '−'}
+                    {formatWaveHeight(Math.abs(t.level), units)})
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className={styles.note}>
+            From the model’s sea level (tide plus surge), so times are within about half an hour. Use the{' '}
+            <a href={SANHO_URL} target="_blank" rel="noreferrer">
+              SA Navy Hydrographic Office
+            </a>{' '}
+            tide tables for anything that matters.
+          </p>
+        </section>
 
-      <section aria-labelledby="solunar-heading" className={styles.block}>
-        <h3 id="solunar-heading" className={styles.blockTitle}>
-          Moon and solunar times <span className={styles.blockQualifier}>traditional guide, not a forecast</span>
-        </h3>
-        <SolunarTimes
-          lat={place.lat}
-          lon={place.lon}
-          daily={forecast.daily}
-          timeZone={tz}
-          clock={units.clock}
-          now={now}
-        />
-      </section>
+        <section aria-labelledby="solunar-heading" className={styles.card}>
+          <h3 id="solunar-heading" className={styles.blockTitle}>
+            Moon and solunar times <span className={styles.blockQualifier}>traditional guide, not a forecast</span>
+          </h3>
+          <SolunarTimes
+            lat={place.lat}
+            lon={place.lon}
+            daily={forecast.daily}
+            timeZone={tz}
+            clock={units.clock}
+            now={now}
+          />
+        </section>
+      </div>
 
-      <section aria-labelledby="sea-notes-heading" className={styles.block}>
-        <h3 id="sea-notes-heading" className={styles.blockTitle}>
-          About this forecast
-        </h3>
+      <details className={styles.about}>
+        <summary>About this data</summary>
         <div className={styles.notes}>
           <p>
             Sea forecast point {formatLatLon(sea)}
-            {marine.distanceKm !== null && <>, {Math.round(marine.distanceKm)} km from the selected point</>}.
-            {marine.distanceKm !== null && marine.distanceKm > FAR_KM && (
-              <strong className={styles.far}>
-                {' '}
-                That is far enough that conditions at your launch may differ a lot.
-              </strong>
-            )}{' '}
-            Wind is from the weather model’s nearest sea cell ({formatLatLon(marine.windPoint)}).
+            {marine.distanceKm !== null && <>, {Math.round(marine.distanceKm)} km from the selected point</>}. Wind is from the weather model’s nearest sea cell ({formatLatLon(marine.windPoint)}).
           </p>
           <p>
             The sea forecast point is the nearest sea cell, which in a bay or behind a headland can be much calmer than
             the open sea a boat heads into. Tempest also samples the sea 10, 20 and 40 km out in eight directions, and
             checks your wave limits against the roughest of those within the distance you go, as well as at the coast.
-            {marine.offshore.length === 0 && <strong className={styles.far}> No open-sea points were found around this spot, so only the coastal cell is checked.</strong>}
           </p>
           <p>
             Wave models work on cells several kilometres wide. They do not resolve harbour mouths, river bars, reefs or
@@ -370,8 +401,15 @@ function SeaPage({ place, forecast, marine }: { place: Place; forecast: Forecast
             , and turn back if the sea is worse than forecast.
           </p>
         </div>
-        <SourceNote source={marine.source} />
-      </section>
+      </details>
+      <p className={styles.note}>
+        Tempest compares the forecast with your limits; it does not decide what is safe. Check the{' '}
+        <a href={SAWS_MARINE_URL} target="_blank" rel="noreferrer">
+          SAWS marine forecast
+        </a>{' '}
+        before going out.
+      </p>
+      <SourceNote source={marine.source} />
     </>
   )
 }
@@ -410,6 +448,26 @@ function MarineWarnings({
     )
   }
   const { alerts, retrievedAt, via } = state.data
+  if (alerts.length === 0) {
+    return (
+      <p className={styles.clear}>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true" focusable="false">
+          <circle cx="8" cy="8" r="6.5" />
+          <path d="M5 8.2l2 2 4-4.4" />
+        </svg>
+        <span>
+          <span className={styles.clearText}>No SAWS warning covers this place or its sea forecast point.</span>{' '}
+          <span className={styles.muted}>
+            {via === 'relay' ? <>Read {formatAge(retrievedAt)}</> : <>Copy from {formatAge(retrievedAt)}, can lag behind SAWS</>}
+            {' · '}
+            <a href={SAWS_MARINE_URL} target="_blank" rel="noreferrer">
+              SAWS marine page
+            </a>
+          </span>
+        </span>
+      </p>
+    )
+  }
   return (
     <div className={styles.warnings}>
       {alerts.length === 0 ? (
@@ -665,4 +723,61 @@ function OpinionPanel({
       </p>
     </section>
   )
+}
+
+const DAY_STATUS: Record<HourStatus, string> = {
+  within: 'Within your limits',
+  outside: 'Outside your limits',
+  warning: 'SAWS marine warning',
+  unknown: 'Cannot check',
+}
+
+function DayBlock({ day, label, units, tz }: { day: DaySummary; label: string; units: UnitPreferences; tz: string }) {
+  // "6–22", or one number when the ends round to the same value.
+  const span = (r: [number, number], show: (v: number) => string) =>
+    show(r[0]) === show(r[1]) ? show(r[0]) : `${show(r[0])}–${show(r[1])}`
+  const windNum = (v: number) => formatWind(v, units.wind, false)
+  const waveNum = (v: number) => formatWaveHeight(v, units).split(' ')[0]
+  const wind = day.wind ? `Wind ${span(day.wind, windNum)} ${UNIT_LABELS.wind[units.wind]}` : 'Wind not available'
+  const gusts = day.gustMax === null ? null : `gusts to ${windNum(day.gustMax)}`
+  const waves = day.waves ? `waves ${span(day.waves, waveNum)} ${waveUnit(units)}` : 'waves not available'
+  const tide = day.firstHigh ? `high tide ${formatHour(day.firstHigh.time, tz, units.clock)}` : null
+  return (
+    <article className={styles.day} aria-labelledby={`day-${day.key}`}>
+      <div className={styles.dayHead}>
+        <h3 id={`day-${day.key}`} className={styles.dayName}>
+          {label}
+        </h3>
+        <span className={styles.badge} data-status={day.status}>
+          {DAY_STATUS[day.status]}
+        </span>
+      </div>
+      <p className={styles.dayAnswer}>
+        {day.best ? (
+          <>
+            {formatHour(day.best.start, tz, units.clock)}–{formatHour(day.best.end, tz, units.clock)}
+            <span className={styles.dayHours}> {day.best.hours} h</span>
+          </>
+        ) : (
+          'No window'
+        )}
+      </p>
+      <p className={styles.dayLine}>
+        {[wind, gusts, waves, tide].filter(Boolean).join(' · ')}
+        {!day.best && day.wind && <span className="visually-hidden"> (daylight hours)</span>}
+      </p>
+    </article>
+  )
+}
+
+function limitsSummary(l: FishingLimits, units: UnitPreferences): string {
+  const parts = [
+    `wind up to ${formatWind(l.wind, units.wind)}`,
+    `gusts ${formatWind(l.gusts, units.wind)}`,
+    `waves ${formatWaveHeight(l.waveHeight, units)}`,
+    l.minPeriod > 0 ? `period ${l.minPeriod} s or longer` : null,
+    `${l.rangeKm} km out`,
+    l.daylightOnly ? 'daylight only' : null,
+  ]
+  return parts.filter(Boolean).join(' · ')
 }
