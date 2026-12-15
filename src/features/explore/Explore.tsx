@@ -1,4 +1,5 @@
 import { useForecast } from '../../app/forecastContext'
+import { useNow } from '../../app/useNow'
 import { useSelection } from '../../app/selectionContext'
 import { useUnits } from '../../app/unitsContext'
 import { Button } from '../../components/Button'
@@ -13,9 +14,9 @@ import { placeLabel, placeSubtitle } from '../search/place'
 import { AboutPrivacy } from '../settings/AboutPrivacy'
 import { GlobeQualitySetting } from '../settings/GlobeQualitySetting'
 import { UnitsSettings } from '../settings/UnitsSettings'
-import { CurrentConditions } from '../weather/CurrentConditions'
 import { DailyList } from '../weather/DailyList'
 import { HourlyStrip } from '../weather/HourlyStrip'
+import { NowHero } from '../weather/NowHero'
 import { SourceNote } from '../weather/SourceNote'
 import { WeatherStatus } from '../weather/WeatherStatus'
 import styles from './Explore.module.css'
@@ -23,6 +24,7 @@ import styles from './Explore.module.css'
 export function ExplorePanel() {
   const { selected, clear } = useSelection()
   const { state } = useForecast()
+  const now = useNow()
   return (
     <>
       <Section>
@@ -67,7 +69,7 @@ export function ExplorePanel() {
           {(forecast) => (
             <>
               <Section heading="Now">
-                <CurrentConditions forecast={forecast} />
+                <NowHero forecast={forecast} now={now} compact />
               </Section>
               <Section heading="Next 24 hours">
                 <HourlyStrip forecast={forecast} hours={24} />

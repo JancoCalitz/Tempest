@@ -55,3 +55,22 @@
   font-size: var(--text-xs);
   color: var(--data);
 }
+
+.sky {
+  display: inline-flex;
+  min-height: 1.25rem;
+  color: var(--text-2);
+}
+
+.wind {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: var(--text-xs);
+  color: var(--text-2);
+}
+
+.key {
+  font-size: var(--text-xs);
+  color: var(--text-3);
+}

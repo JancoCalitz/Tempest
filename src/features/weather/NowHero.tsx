@@ -53,7 +53,7 @@ export function NowHero({ forecast, now, compact = false }: { forecast: Forecast
     ['Pressure (sea level)', formatPressure(c.pressure)],
     ['Cloud cover', formatPercent(c.cloudCover)],
     ...(compact
-      ? []
+      ? ([['UV index, today’s max', formatUv(today?.uvIndexMax ?? null)]] as [string, React.ReactNode][])
       : ([
           ['Visibility', formatVisibility(hour?.visibility ?? null, units)],
           ['UV index now', hour ? `${formatUv(hour.uvIndex)} · ${uvCategory(hour.uvIndex)}` : NO_DATA],
