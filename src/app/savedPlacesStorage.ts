@@ -15,8 +15,8 @@ function text(v: unknown): string | undefined {
   return typeof v === 'string' && v.length > 0 && v.length <= 200 ? v : undefined
 }
 
-/** Validates one stored entry; anything malformed is dropped rather than trusted. */
-function toPlace(raw: unknown): Place | null {
+/** Validates one stored or linked place; anything malformed is dropped rather than trusted. */
+export function toPlace(raw: unknown): Place | null {
   if (typeof raw !== 'object' || raw === null) return null
   const r = raw as Record<string, unknown>
   const { lat, lon } = r

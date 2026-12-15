@@ -61,6 +61,9 @@ beforeEach(() => {
   api.fetchSawsCopy.mockResolvedValue(copy)
 })
 
+// The selected place is remembered between visits; each test starts fresh.
+beforeEach(() => localStorage.clear())
+
 describe('WarningAreas', () => {
   it('loads nothing until switched on', () => {
     setup()

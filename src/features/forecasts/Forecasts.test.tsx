@@ -70,6 +70,9 @@ beforeEach(() => {
 
 afterEach(() => vi.useRealTimers())
 
+// The selected place is remembered between visits; each test starts fresh.
+beforeEach(() => localStorage.clear())
+
 describe('Forecasts page', () => {
   it('details the current hour, including derived variables', async () => {
     api.fetchForecast.mockResolvedValue(synthetic())

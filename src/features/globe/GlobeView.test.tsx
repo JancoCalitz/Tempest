@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { useEffect } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { SavedPlacesProvider } from '../../app/savedPlaces'
 import { SelectionProvider } from '../../app/selection'
 import { imageryNote, readIonToken, type ImageryStatus } from './imagery'
@@ -25,6 +25,9 @@ const GlobeView = () => (
     </SelectionProvider>
   </SavedPlacesProvider>
 )
+
+// The selected place is remembered between visits; each test starts fresh.
+beforeEach(() => localStorage.clear())
 
 describe('GlobeView', () => {
   it('explains when WebGL is unavailable instead of rendering a blank canvas', () => {
