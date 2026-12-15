@@ -10,6 +10,7 @@ import { formatTemperature } from '../../utils/units'
 import { OfficialWarnings } from '../alerts/OfficialWarnings'
 import { SavedPlacesList } from '../places/SavedPlacesList'
 import { SaveToggle } from '../places/SaveToggle'
+import { ShareLink } from '../places/ShareLink'
 import { placeLabel, placeSubtitle } from '../search/place'
 import { AboutPrivacy } from '../settings/AboutPrivacy'
 import { GlobeQualitySetting } from '../settings/GlobeQualitySetting'
@@ -44,6 +45,7 @@ export function ExplorePanel() {
             )}
             <div className={styles.actions}>
               <SaveToggle place={selected} />
+              <ShareLink place={selected} />
               <Button size="sm" variant="quiet" onClick={clear}>
                 Clear selection
               </Button>
