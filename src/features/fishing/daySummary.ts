@@ -1,6 +1,10 @@
 import { dayKey } from '../../utils/time'
 import { windows, type FishingWindow, type HourCheck, type HourStatus, type TideTurn } from './fishingRules'
 
+/** Days treated as reasonably sure, then days marked as less certain. */
+export const SURE_DAYS = 3
+export const LATER_DAYS = 4
+
 /** One local day of the sea forecast, boiled down to the answer and a few ranges. */
 export interface DaySummary {
   key: string

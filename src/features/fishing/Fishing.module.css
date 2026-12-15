@@ -1,3 +1,19 @@
+.workspace {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.viewBar {
+  flex: none;
+  padding: var(--space-4) var(--space-6) 0;
+}
+
+.view {
+  flex: 1;
+  min-height: 0;
+}
+
 .page {
   display: flex;
   flex-direction: column;
@@ -404,8 +420,12 @@
 
 @media (max-width: 39.99rem) {
   /* Clears the floating search field. */
+  .viewBar {
+    padding: calc(var(--space-8) + var(--space-3)) var(--space-4) 0;
+  }
+
   .page {
-    padding: calc(var(--space-8) + var(--space-3)) var(--space-4) var(--space-6);
+    padding: var(--space-4) var(--space-4) var(--space-6);
   }
 }
 
@@ -762,12 +782,5 @@
   .laterRow > :nth-child(5) {
     grid-column: 2;
     grid-row: 2;
-  }
-}
-
-/* Clear the floating search when a day's hours are brought into view. */
-@media (max-width: 47.99rem) {
-  .card {
-    scroll-margin-top: calc(var(--hit-min) + var(--space-8));
   }
 }

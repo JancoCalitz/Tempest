@@ -9,7 +9,7 @@ import { EmptyState } from '../../components/States'
 import { WorkspaceMessage } from '../../components/WorkspaceMessage'
 import type { Place } from '../../types/weather'
 import { ChartFrame } from '../charts/ChartFrame'
-import { placeLabel, placeSubtitle } from '../search/place'
+import { placeLabel } from '../search/place'
 import { SourceNote } from '../weather/SourceNote'
 import {
   COMPARE_DAYS,
@@ -20,6 +20,7 @@ import {
   type CompareVariable,
   type ComparedPlace,
 } from './compareCharts'
+import { PickerStatus, PlacePicker } from './PlacePicker'
 import { useForecasts } from './useForecasts'
 import styles from './Compare.module.css'
 import { scrollRegion } from '../../components/scrollRegion'
@@ -77,40 +78,15 @@ function Comparison({ places }: { places: Place[] }) {
 
   return (
     <div className={styles.compare}>
-      <fieldset className={styles.picker}>
-        <legend className={styles.legend}>
-          Places to compare <span className={styles.hint}>up to {MAX_COMPARED}</span>
-        </legend>
-        <ul className={styles.places}>
-          {places.map((p) => {
-            const key = placeKey(p)
-            const index = active.indexOf(key)
-            const checked = index >= 0
-            const series = checked ? SERIES[index] : null
-            return (
-              <li key={key}>
-                <label className={styles.place}>
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    disabled={!checked && active.length >= MAX_COMPARED}
-                    onChange={() => toggle(key)}
-                  />
-                  <span
-                    className={styles.swatch}
-                    data-line={series?.line}
-                    style={series ? { ['--swatch' as string]: series.color } : undefined}
-                    aria-hidden="true"
-                  />
-                  <span className={styles.name}>{placeLabel(p)}</span>
-                  {placeSubtitle(p) && <span className={styles.sub}>{placeSubtitle(p)}</span>}
-                  <PlaceStatus state={checked ? states.get(key) : undefined} />
-                </label>
-              </li>
-            )
-          })}
-        </ul>
-      </fieldset>
+      <PlacePicker
+        legend="Places to compare"
+        places={places}
+        active={active}
+        max={MAX_COMPARED}
+        onToggle={toggle}
+        series={SERIES}
+        status={(key) => <PlaceStatus state={states.get(key)} />}
+      />
 
       {compared.length < 2 ? (
         <p className={styles.note}>Choose at least two places.</p>
@@ -183,7 +159,7 @@ function Comparison({ places }: { places: Place[] }) {
 
 function PlaceStatus({ state }: { state?: ForecastState }) {
   if (!state) return null
-  if (state.status === 'loading') return <span className={styles.status}>Loading…</span>
-  if (state.status === 'error') return <span className={styles.status} data-error="true">Unavailable</span>
+  if (state.status === 'loading') return <PickerStatus>Loading…</PickerStatus>
+  if (state.status === 'error') return <PickerStatus error>Unavailable</PickerStatus>
   return null
 }
