@@ -35,6 +35,14 @@ export function SolunarTimes({ lat, lon, daily, timeZone, clock, now }: Props) {
 
   return (
     <>
+      <p className={styles.moonToday}>
+        <span className={styles.moonPhase}>
+          {days[0].phaseName} · {Math.round(days[0].illumination * 100)}% lit
+        </span>{' '}
+        <span className={styles.muted}>
+          · {RATING_TEXT[days[0].rating]} day ({days[0].rating} of 4)
+        </span>
+      </p>
       {next && (
         <p className={styles.summary}>
           Next {next.kind} period:{' '}
@@ -44,6 +52,8 @@ export function SolunarTimes({ lat, lon, daily, timeZone, clock, now }: Props) {
           ({EVENT_TEXT[next.event]} at {time(next.peak)}).
         </p>
       )}
+      <details className={styles.week}>
+        <summary>This week</summary>
       <div className={styles.scroll} {...scrollRegion('Moon and solunar times by day')}>
         <table className={styles.table}>
           <caption className="visually-hidden">Moon phase and solunar periods for the next {days.length} days</caption>
@@ -93,6 +103,7 @@ export function SolunarTimes({ lat, lon, daily, timeZone, clock, now }: Props) {
         results, and wind, sea, water temperature and bait matter more. Moon times are worked out in your browser for
         this place and are within about 10 minutes.
       </p>
+      </details>
     </>
   )
 }
