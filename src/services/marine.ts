@@ -19,8 +19,8 @@ import {
 const MARINE_URL = 'https://marine-api.open-meteo.com/v1/marine'
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast'
 
-/** Hours of sea conditions loaded, from the current hour: enough to finish the third day. */
-export const MARINE_HOURS = 72
+/** Hours of sea conditions loaded, from the current hour: seven days. */
+export const MARINE_HOURS = 168
 
 const MARINE_VARS = {
   waveHeight: 'wave_height',
@@ -209,7 +209,7 @@ export function parseMarine(
 }
 
 /**
- * Sea conditions near a point for the next 72 hours, plus waves on rings out
+ * Sea conditions near a point for the next 7 days, plus waves on rings out
  * to 40 km. About 26 Open-Meteo calls (one per sampled point); cached for 10 minutes.
  */
 export async function fetchMarine(lat: number, lon: number, signal?: AbortSignal): Promise<MarineForecast> {
@@ -284,7 +284,7 @@ export function parseSecondOpinion(windBody: unknown, waveBody: unknown, retriev
   }
 }
 
-/** GFS wind and GFS-Wave waves near a point for the next 72 hours. Two Open-Meteo calls; cached for 10 minutes. */
+/** GFS wind and GFS-Wave waves near a point for the next 7 days. Two Open-Meteo calls; cached for 10 minutes. */
 export async function fetchSecondOpinion(lat: number, lon: number, signal?: AbortSignal): Promise<SecondOpinion> {
   const key = `${lat.toFixed(3)},${lon.toFixed(3)}`
   const cached = opinionCache.get(key)

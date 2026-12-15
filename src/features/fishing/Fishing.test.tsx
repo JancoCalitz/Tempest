@@ -359,6 +359,32 @@ describe('Fishing page', () => {
     expect(await screen.findByRole('region', { name: /Next \d+ hours/ })).toBeInTheDocument()
   })
 
+  it('looks a week ahead, marks later days as less certain, and opens any day hour by hour', async () => {
+    // Calm all week, except wind all through day 5 (18 Dec).
+    api.fetchMarine.mockResolvedValue(
+      marine({ hours: Array.from({ length: 168 }, (_, i) => hour(i, i >= 96 && i < 120 ? { wind: 60, gusts: 80 } : {})) }),
+    )
+    await setup()
+    const days = await screen.findByRole('region', { name: 'The next days at a glance' })
+    expect(within(days).getAllByRole('article')).toHaveLength(3)
+    const later = screen.getByRole('region', { name: 'Later this week less certain' })
+    const rows = within(later).getAllByRole('listitem')
+    expect(rows).toHaveLength(4)
+    expect(rows[1]).toHaveTextContent('Fri 18 Dec')
+    expect(rows[1]).toHaveTextContent('No window')
+    expect(rows[1]).toHaveTextContent('Outside your limits')
+
+    await userEvent.click(within(rows[1]).getByRole('button', { name: 'Hour by hour from Fri 18 Dec' }))
+    const hours = screen.getByRole('region', { name: /^48 hours from Fri 18 Dec/ })
+    expect(hours).toHaveFocus()
+    await oneHour(hours)
+    expect(within(hours).getByRole('button', { name: 'Fri 18 Dec 00:00: Outside your limits' })).toBeInTheDocument()
+    expect(within(hours).getByText(/Within your limits:/)).toHaveTextContent('Sat 19 Dec 06:00–18:00 (12 h)')
+
+    await userEvent.selectOptions(within(hours).getByRole('combobox', { name: 'Start from' }), 'Now')
+    expect(screen.getByRole('region', { name: /^Next 48 hours/ })).toBeInTheDocument()
+  })
+
   describe('on a phone', () => {
     beforeEach(() => {
       vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }))
