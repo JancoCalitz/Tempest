@@ -160,6 +160,8 @@ Hail risk is the **Significant Hail Parameter (SHIP)** from NOAA's Storm Predict
 
 The page puts the answer first: one block for each of the first three days with daylight left, with its longest stretch within your limits and the wind, gust and wave ranges in it; the four days after that as single rows marked "less certain"; your limits folded into one line with an Edit button; then the hour-by-hour grid (48 hours at a time, from now or from any of the seven days), tides and moon side by side, and the longer explanations under "About this data".
 
+**Compare saved spots** puts up to four saved places side by side for the same seven days, each in its own local time, and marks the one with the longest window within your limits each day. SAWS warnings count at every spot they cover; if they cannot be loaded, the page says they are not included. Saved places with no sea nearby are named and left out. Each spot costs about 28 Open-Meteo calls.
+
 - **Data:** waves, swell, wind waves, surface current, sea temperature and sea level from Open-Meteo's [Marine API](https://open-meteo.com/en/docs/marine-weather-api), at the nearest sea cell. Wind, gusts and visibility come from Open-Meteo's weather model at its nearest sea cell. One check costs about 26 Open-Meteo calls (see open sea, below) and is cached for 10 minutes. The page shows where the sea forecast point is, how far it is from the selected point, and a warning when it is more than 25 km away.
 - **Open sea:** the nearest sea cell can sit in a bay or behind a headland, where the sea is much calmer than where a boat goes. At Witsand, for example, the coastal cell gave 0.7 m while the open sea 20 km out gave 1.4 m, which matched an independent GFS-based forecast. So Tempest also samples waves 10, 20 and 40 km out in eight directions (points on land are dropped), and checks your wave-height and period limits against the roughest open sea within the distance you choose (10, 20 or 40 km; 20 by default), as well as at the coast. An hour with open-sea values missing cannot pass.
 - **Inland:** where the marine model has no sea, the page says so. It never shows missing waves as calm.
@@ -220,7 +222,7 @@ Tempest has no accounts, no server of its own and no analytics or tracking.
 - Globe imagery is loaded from Cesium ion when a token is configured. The rain-now and satellite layers load map tiles from LibreWXR for the area in view; your selected place is not sent.
 - "Use my location" asks the browser for permission, and only when chosen. The position is rounded to about 1 km and then used like any other selected place.
 - Share links carry the place's name and coordinates after the `#`, which browsers do not send to the host.
-- Units, the last selected place, saved places, display settings, fishing limits and loaded climate normals are stored in this browser's localStorage only. Clearing site data removes them.
+- Units, the last selected place, saved places, display settings, fishing limits, the spots you compare and loaded climate normals are stored in this browser's localStorage only. Clearing site data removes them.
 
 ## Browser support and testing
 

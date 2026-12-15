@@ -10,7 +10,7 @@ import { EmptyState, ErrorState, LoadingState } from '../../components/States'
 import { WorkspaceMessage } from '../../components/WorkspaceMessage'
 import { fetchMarine, fetchSecondOpinion } from '../../services/marine'
 import { WeatherServiceError } from '../../services/openMeteo'
-import { WARNING_SOURCES, candidateSources, fetchSawsCopy, sawsAlertsAt } from '../../services/warnings'
+import { WARNING_SOURCES, fetchSawsCopy } from '../../services/warnings'
 import type { MarineForecast, MarineHour, SecondOpinion, SecondOpinionHour } from '../../types/marine'
 import type { OfficialAlert } from '../../types/warnings'
 import type { Forecast, Place } from '../../types/weather'
@@ -32,17 +32,17 @@ import { ShareLink } from '../places/ShareLink'
 import { placeLabel, placeSubtitle } from '../search/place'
 import { SourceNote } from '../weather/SourceNote'
 import { WeatherStatus } from '../weather/WeatherStatus'
+import { CompareSpots } from './CompareSpots'
 import { LimitsForm } from './LimitsForm'
 import { SeaGrid, type GridStep } from './SeaGrid'
-import { daySummaries, type DaySummary } from './daySummary'
+import { LATER_DAYS, SURE_DAYS, daySummaries, type DaySummary } from './daySummary'
 import { DAY_STATUS, dayLine, limitsSummary, windowText } from './dayText'
+import { sawsCovers, spotAlerts, spotChecks } from './spot'
 import { SolunarTimes } from './SolunarTimes'
 import {
   STATUS_TEXT,
-  checkHour,
   isMarineWarning,
   loadLimits,
-  openSea,
   saveLimits,
   tideTurns,
   windows,
@@ -56,22 +56,50 @@ import styles from './Fishing.module.css'
 const SAWS_MARINE_URL = 'https://www.weathersa.co.za/home/marine'
 const SANHO_URL = 'https://www.sanho.co.za/'
 const NSRI_URL = 'https://www.nsri.org.za/'
-/** Days shown as full blocks, then days shown as less certain rows. */
-const SURE_DAYS = 3
-const LATER_DAYS = 4
 /** Hours in the grid; the day blocks above it look further. */
 const GRID_HOURS = 48
 /** Beyond this, the sea forecast point may not reflect the chosen spot. */
 const FAR_KM = 25
 
-/** Sea conditions against the user's own limits, for the selected place. */
+type Scope = 'place' | 'compare'
+
+const SCOPES: { id: Scope; label: string }[] = [
+  { id: 'place', label: 'This place' },
+  { id: 'compare', label: 'Compare saved spots' },
+]
+
+/** Sea conditions against the user's own limits: one place, or saved spots side by side. */
 export function FishingWorkspace() {
+  const { select } = useSelection()
+  const [scope, setScope] = useState<Scope>('place')
+  return (
+    <div className={styles.workspace}>
+      <div className={styles.viewBar}>
+        <Segmented label="Fishing places" options={SCOPES} value={scope} onChange={setScope} />
+      </div>
+      <div className={styles.view}>
+        {scope === 'place' ? (
+          <SelectedPlace />
+        ) : (
+          <CompareSpots
+            onOpen={(place) => {
+              select(place)
+              setScope('place')
+            }}
+          />
+        )}
+      </div>
+    </div>
+  )
+}
+
+function SelectedPlace() {
   const { selected } = useSelection()
   return (
     <WeatherStatus
       level={2}
       idle={
-        <WorkspaceMessage>
+        <WorkspaceMessage belowControls>
           <EmptyState level={2} title="Choose a launch site">
             <p>
               Search for a harbour or coastal town above, or select a point at sea on the Explore globe, to check the
@@ -80,7 +108,7 @@ export function FishingWorkspace() {
           </EmptyState>
         </WorkspaceMessage>
       }
-      wrap={(node) => <WorkspaceMessage>{node}</WorkspaceMessage>}
+      wrap={(node) => <WorkspaceMessage belowControls>{node}</WorkspaceMessage>}
     >
       {(forecast) => (selected ? <PlaceFishing key={placeKey(selected)} place={selected} forecast={forecast} /> : null)}
     </WeatherStatus>
@@ -135,9 +163,7 @@ function useSawsWarnings(place: Place, seaPoint: { lat: number; lon: number } | 
   const { lat, lon } = place
   const seaLat = seaPoint?.lat ?? null
   const seaLon = seaPoint?.lon ?? null
-  const covered =
-    candidateSources(place).includes('saws') ||
-    (seaLat !== null && seaLon !== null && candidateSources({ lat: seaLat, lon: seaLon }).includes('saws'))
+  const covered = sawsCovers(place, seaPoint)
   const key = `${lat},${lon},${seaLat},${seaLon}#${attempt}`
   const [result, setResult] = useState<{ key: string; state: WarningsLoad } | null>(null)
   useEffect(() => {
@@ -145,10 +171,9 @@ function useSawsWarnings(place: Place, seaPoint: { lat: number; lon: number } | 
     const controller = new AbortController()
     fetchSawsCopy(controller.signal).then(
       (copy) => {
-        const points = [{ lat, lon }, ...(seaLat !== null && seaLon !== null ? [{ lat: seaLat, lon: seaLon }] : [])]
-        const byId = new Map<string, OfficialAlert>()
-        for (const p of points) for (const a of sawsAlertsAt(copy, p.lat, p.lon)) byId.set(a.id, a)
-        setResult({ key, state: { status: 'ready', data: { alerts: [...byId.values()], retrievedAt: copy.retrievedAt, via: copy.via } } })
+        const sea = seaLat !== null && seaLon !== null ? { lat: seaLat, lon: seaLon } : null
+        const alerts = spotAlerts(copy, { lat, lon }, sea)
+        setResult({ key, state: { status: 'ready', data: { alerts, retrievedAt: copy.retrievedAt, via: copy.via } } })
       },
       (err: unknown) => {
         if (controller.signal.aborted) return
@@ -228,14 +253,10 @@ function SeaPage({ place, forecast, marine }: { place: Place; forecast: Forecast
   const [opinionAttempt, setOpinionAttempt] = useState(0)
   const opinion = useSecondOpinion(place.lat, place.lon, opinionAttempt)
 
-  // From the current hour on.
-  const hours = useMemo(() => marine.hours.filter((h) => h.time.getTime() > now.getTime() - 3_600_000), [marine, now])
-  const allChecks = useMemo(() => {
-    const start = marine.hours.length - hours.length
-    return hours.map((h, k) =>
-      checkHour(h, limits, forecast.daily, alerts, openSea(marine.offshore, start + k, limits.rangeKm)),
-    )
-  }, [marine, hours, limits, forecast.daily, alerts])
+  const allChecks = useMemo(
+    () => spotChecks(marine, forecast.daily, limits, alerts, now),
+    [marine, forecast.daily, limits, alerts, now],
+  )
   // The grid starts now, or at midnight of the day picked.
   const [fromDay, setFromDay] = useState<string | null>(null)
   const checks = useMemo(() => {
@@ -247,7 +268,7 @@ function SeaPage({ place, forecast, marine }: { place: Place; forecast: Forecast
     const [first, last] = [checks[0]?.hour.time, checks.at(-1)?.hour.time]
     return first && last ? windows(allChecks).filter((s) => s.end > first && s.start <= last) : []
   }, [allChecks, checks])
-  const tides = useMemo(() => tideTurns(hours), [hours])
+  const tides = useMemo(() => tideTurns(allChecks.map((c) => c.hour)), [allChecks])
   const [picked, setPicked] = useState<number | null>(null)
   const [step, setStep] = useState<GridStep>(3)
   const [editing, setEditing] = useState(false)
