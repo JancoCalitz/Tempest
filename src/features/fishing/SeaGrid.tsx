@@ -23,8 +23,12 @@ import styles from '../../components/HourGrid.module.css'
 
 export type GridStep = 1 | 3
 
-/** Worst first: a column standing for several hours shows the worst of them. */
-const STATUS_RANK: Record<HourStatus, number> = { warning: 3, outside: 2, unknown: 1, within: 0 }
+/** Outside the limits for no other reason than the dark. */
+const onlyDark = (c: HourCheck) => c.status === 'outside' && c.reasons.every((r) => r.kind === 'dark')
+
+/** Worst first: a column standing for several hours shows the worst of them. Wind or sea outranks the dark. */
+const STATUS_RANK: Record<HourStatus, number> = { warning: 4, outside: 3, unknown: 1, within: 0 }
+const rank = (c: HourCheck) => (onlyDark(c) ? 2 : STATUS_RANK[c.status])
 
 /** Shading steps, in km/h and m: brighter cells are stronger. */
 const WIND_STEPS = [10, 20, 30, 40]
@@ -39,7 +43,7 @@ function shortStatus(check: HourCheck): string {
   if (check.status === 'within') return 'Yes'
   if (check.status === 'warning') return 'SAWS'
   if (check.status === 'unknown') return '?'
-  return check.reasons.every((r) => r.kind === 'dark') ? 'Dark' : 'No'
+  return onlyDark(check) ? 'Dark' : 'No'
 }
 
 interface Column {
@@ -88,7 +92,7 @@ export function SeaGrid(props: Props) {
   for (const { start: index, end: stop } of hourColumns(checks.map((c) => c.hour.time), step, tz)) {
     const check = checks[index]
     const span = checks.slice(index, stop)
-    const worst = span.reduce((a, b) => (STATUS_RANK[b.status] > STATUS_RANK[a.status] ? b : a))
+    const worst = span.reduce((a, b) => (rank(b) > rank(a) ? b : a))
     const t = check.hour.time.getTime()
     const end = t + span.length * 3_600_000
     const day = relativeDay(check.hour.time, tz, now)
@@ -196,7 +200,7 @@ export function SeaGrid(props: Props) {
             {row(
               'Your limits',
               (c) => shortStatus(c.worst),
-              (c) => ({ 'data-status': c.worst.status, className: `${styles.cell} ${styles.status}` }),
+              (c) => ({ 'data-status': onlyDark(c.worst) ? 'dark' : c.worst.status, className: `${styles.cell} ${styles.status}` }),
             )}
             {row('Sky', (c) =>
               c.weather?.weatherCode == null ? NO_DATA : <SkyIcon code={c.weather.weatherCode} day={c.daylight} />,
