@@ -33,6 +33,10 @@
   }
 }
 
+.floating {
+  flex: 1;
+}
+
 .floating .input {
   background: var(--ink-1);
 }

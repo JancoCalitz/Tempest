@@ -22,6 +22,7 @@ vi.mock('../../services/warnings', async (importOriginal) => ({
 }))
 
 const { parseForecast, WeatherServiceError } = await import('../../services/openMeteo')
+const { UnitsSettings } = await import('../settings/UnitsSettings')
 const { ExplorePanel, ExploreSummary } = await import('../explore/Explore')
 
 const forecast = parseForecast(forecastBody, new Date())
@@ -49,6 +50,7 @@ function setup() {
               <ExploreSummary />
             </output>
             <ExplorePanel />
+            <UnitsSettings />
           </ForecastProvider>
         </SelectionProvider>
       </SavedPlacesProvider>

@@ -48,6 +48,11 @@
   }
 }
 
+/* No layer, no timeline: nothing to keep clear of. */
+.shell[data-layout][data-timeline='off'] {
+  --timeline-h: 0px;
+}
+
 .topbar {
   grid-area: top;
   display: flex;
@@ -107,6 +112,8 @@
 }
 
 .floatingSearch {
+  display: flex;
+  gap: var(--space-2);
   position: absolute;
   inset: calc(var(--space-3) + env(safe-area-inset-top)) var(--space-3) auto;
   z-index: var(--z-workspace-ui);

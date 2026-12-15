@@ -1,4 +1,5 @@
 import { act, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 
@@ -67,14 +68,12 @@ describe('Timeline', () => {
     window.location.hash = ''
   })
 
-  it('is shown on time-driven sections with every control disabled', async () => {
+  it('appears only once a layer is on, and only in the globe sections', async () => {
     render(<App />)
-    const timeline = screen.getByRole('region', { name: 'Timeline' })
-    for (const name of ['Previous hour', 'Play', 'Next hour']) {
-      expect(within(timeline).getByRole('button', { name })).toBeDisabled()
-    }
-    expect(within(timeline).getByRole('combobox', { name: 'Playback speed' })).toBeDisabled()
-    expect(timeline).toHaveTextContent('No layer on')
+    await goTo('#/radar')
+    expect(screen.queryByRole('region', { name: 'Timeline' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('radio', { name: 'Cloud cover' }))
+    expect(screen.getByRole('region', { name: 'Timeline' })).toBeInTheDocument()
 
     await goTo('#/forecasts')
     expect(screen.queryByRole('region', { name: 'Timeline' })).not.toBeInTheDocument()

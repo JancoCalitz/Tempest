@@ -17,6 +17,7 @@ import { FishingWorkspace } from './features/fishing/Fishing'
 import { LabWorkspace } from './features/models/Lab'
 import { InsightsWorkspace } from './features/insights/Insights'
 import { LayersProvider } from './features/layers/LayersProvider'
+import { useLayers } from './features/layers/layersContext'
 import { PersistentGlobe } from './features/globe/GlobeView'
 import { RadarPanel, RadarSummary } from './features/radar/Radar'
 
@@ -26,7 +27,7 @@ interface SectionConfig {
   workspace?: ReactNode
   /** Detail panel title + content; omitted for full-width sections. */
   panel?: { title: string; content: ReactNode; summary?: ReactNode }
-  /** Time-driven sections show the timeline. */
+  /** Time-driven sections show the timeline once a layer is on. */
   timeline?: boolean
 }
 
@@ -68,6 +69,7 @@ function Tempest() {
   const layout = useLayout()
   const section = SECTIONS[route]
   const { selected } = useSelection()
+  const { active, image } = useLayers()
 
   return (
     <AppShell
@@ -80,7 +82,7 @@ function Tempest() {
           {section.workspace}
         </>
       }
-      workspaceFooter={section.timeline ? <TimelineBar /> : undefined}
+      workspaceFooter={section.timeline && (active || image) ? <TimelineBar /> : undefined}
       details={
         section.panel && (
           // key: reset drawer/sheet state when switching sections

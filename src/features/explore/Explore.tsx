@@ -12,9 +12,6 @@ import { SavedPlacesList } from '../places/SavedPlacesList'
 import { SaveToggle } from '../places/SaveToggle'
 import { ShareLink } from '../places/ShareLink'
 import { placeLabel, placeSubtitle } from '../search/place'
-import { AboutPrivacy } from '../settings/AboutPrivacy'
-import { GlobeQualitySetting } from '../settings/GlobeQualitySetting'
-import { UnitsSettings } from '../settings/UnitsSettings'
 import { DailyList } from '../weather/DailyList'
 import { HourlyStrip } from '../weather/HourlyStrip'
 import { NowHero } from '../weather/NowHero'
@@ -89,15 +86,6 @@ export function ExplorePanel() {
       )}
       <Section heading="Saved places">
         <SavedPlacesList />
-      </Section>
-      <Section heading="Units">
-        <UnitsSettings />
-      </Section>
-      <Section heading="Display">
-        <GlobeQualitySetting />
-      </Section>
-      <Section heading="About and privacy">
-        <AboutPrivacy />
       </Section>
     </>
   )
