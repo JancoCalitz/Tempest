@@ -75,7 +75,7 @@ describe('SeaGrid', () => {
       'aria-pressed',
       'true',
     )
-    expect(screen.getByText('Each column’s limits mark covers all three hours')).toBeInTheDocument()
+    expect(screen.getByText('Each column’s limits mark covers every hour up to the next column')).toBeInTheDocument()
   })
 
   it('switches to one column per hour', async () => {
@@ -84,7 +84,7 @@ describe('SeaGrid', () => {
     expect(timeButtons()).toHaveLength(12)
     expect(screen.getByRole('button', { name: 'Today 09:00: Within your limits' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Today 10:00: Outside your limits' })).toBeInTheDocument()
-    expect(screen.queryByText('Each column’s limits mark covers all three hours')).not.toBeInTheDocument()
+    expect(screen.queryByText('Each column’s limits mark covers every hour up to the next column')).not.toBeInTheDocument()
   })
 
   it('reports the picked hour', async () => {

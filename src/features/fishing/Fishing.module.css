@@ -644,3 +644,8 @@
   flex-direction: column;
   gap: var(--space-3);
 }
+
+.dayEnds {
+  font-weight: var(--weight-medium);
+  color: var(--text-1);
+}

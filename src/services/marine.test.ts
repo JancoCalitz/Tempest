@@ -71,7 +71,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('marine requests', () => {
-  it('ask for the nearest sea cell, 48 hours', () => {
+  it('ask for the nearest sea cell, 72 hours', () => {
     for (const u of [marineUrl(-34.19, 18.43), seaWindUrl(-34.19, 18.43)]) {
       const url = new URL(u)
       expect(url.searchParams.get('cell_selection')).toBe('sea')

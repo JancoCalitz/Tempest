@@ -15,6 +15,8 @@ export interface DaySummary {
   /** Waves the limits were checked against: open sea within range, else the coast. */
   waves: [number, number] | null
   firstHigh: TideTurn | null
+  /** When the forecast stops in this day's daylight: the rest of the day is not known. */
+  endsAt: Date | null
 }
 
 function range(values: (number | null)[]): [number, number] | null {
@@ -25,6 +27,9 @@ function range(values: (number | null)[]): [number, number] | null {
 function checkedWave(c: HourCheck): number | null {
   return typeof c.open === 'object' ? c.open.waveHeight : c.hour.waveHeight
 }
+
+/** Light in the last hour means the day carries on past the forecast. */
+const moreLight = (last: HourCheck) => last.daylight === true
 
 /** Up to `count` days with daylight in the forecast, in order, from the hour checks. */
 export function daySummaries(checks: HourCheck[], tides: TideTurn[], timeZone: string, count = 3): DaySummary[] {
@@ -37,6 +42,7 @@ export function daySummaries(checks: HourCheck[], tides: TideTurn[], timeZone: s
   }
   const all = windows(checks)
   // A day the forecast only reaches in the dark (the last night) has nothing to answer.
+  const last = checks.at(-1)
   const usable = [...byDay.entries()].filter(([, day]) => day.some((c) => c.daylight !== false))
   return usable.slice(0, count).map(([key, day]) => {
     const spans = all.filter((w) => dayKey(w.start, timeZone) === key)
@@ -64,6 +70,7 @@ export function daySummaries(checks: HourCheck[], tides: TideTurn[], timeZone: s
       gustMax: gusts ? gusts[1] : null,
       waves: range(basis.map(checkedWave)),
       firstHigh: tides.find((t) => t.kind === 'high' && dayKey(t.time, timeZone) === key) ?? null,
+      endsAt: last && day.includes(last) && moreLight(last) ? new Date(last.hour.time.getTime() + 3_600_000) : null,
     }
   })
 }
