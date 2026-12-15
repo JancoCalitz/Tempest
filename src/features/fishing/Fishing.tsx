@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { placeKey } from '../../app/savedPlacesStorage'
 import { useSelection } from '../../app/selectionContext'
+import { useLayout } from '../../app/useLayout'
 import { useNow } from '../../app/useNow'
 import { useUnits } from '../../app/unitsContext'
 import { Button } from '../../components/Button'
+import { Segmented } from '../../components/Segmented'
 import { EmptyState, ErrorState, LoadingState } from '../../components/States'
 import { WorkspaceMessage } from '../../components/WorkspaceMessage'
 import { fetchMarine, fetchSecondOpinion } from '../../services/marine'
@@ -26,6 +28,8 @@ import {
   waveUnit,
   type UnitPreferences,
 } from '../../utils/units'
+import { SaveToggle } from '../places/SaveToggle'
+import { ShareLink } from '../places/ShareLink'
 import { placeLabel, placeSubtitle } from '../search/place'
 import { SourceNote } from '../weather/SourceNote'
 import { WeatherStatus } from '../weather/WeatherStatus'
@@ -161,12 +165,18 @@ function PlaceFishing({ place, forecast }: { place: Place; forecast: Forecast })
 
   return (
     <div className={styles.page}>
-      <header className={styles.headerText}>
-        <h2 className={styles.title}>{placeLabel(place)}</h2>
-        <p className={styles.subtitle}>
-          {placeSubtitle(place) ? `${placeSubtitle(place)} · ` : ''}
-          next 3 days · times local ({forecast.timezoneAbbreviation})
-        </p>
+      <header className={styles.header}>
+        <div className={styles.headerText}>
+          <h2 className={styles.title}>{placeLabel(place)}</h2>
+          <p className={styles.subtitle}>
+            {placeSubtitle(place) ? `${placeSubtitle(place)} · ` : ''}
+            next 3 days · times local ({forecast.timezoneAbbreviation})
+          </p>
+        </div>
+        <div className={styles.placeActions}>
+          <SaveToggle place={place} />
+          <ShareLink place={place} />
+        </div>
       </header>
       {marine.status === 'loading' && <LoadingState label="Loading the sea forecast" />}
       {marine.status === 'error' && (
@@ -190,6 +200,14 @@ function PlaceFishing({ place, forecast }: { place: Place; forecast: Forecast })
     </div>
   )
 }
+
+type FishingView = 'overview' | 'hourly' | 'tides'
+
+const VIEWS: { id: FishingView; label: string }[] = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'hourly', label: 'Hourly' },
+  { id: 'tides', label: 'Tides & moon' },
+]
 
 function SeaPage({ place, forecast, marine }: { place: Place; forecast: Forecast; marine: MarineForecast }) {
   const { units } = useUnits()
@@ -215,11 +233,19 @@ function SeaPage({ place, forecast, marine }: { place: Place; forecast: Forecast
     )
   }, [marine, hours, limits, forecast.daily, alerts])
   const checks = useMemo(() => allChecks.slice(0, GRID_HOURS), [allChecks])
-  const spans = useMemo(() => windows(checks), [checks])
+  // Stretches that start in the grid, at their full length even where they run past it.
+  const spans = useMemo(() => {
+    const end = checks.at(-1)?.hour.time
+    return end ? windows(allChecks).filter((s) => s.start <= end) : []
+  }, [allChecks, checks])
   const tides = useMemo(() => tideTurns(hours), [hours])
   const [picked, setPicked] = useState<number | null>(null)
   const [step, setStep] = useState<GridStep>(3)
   const [editing, setEditing] = useState(false)
+  // Phones show one part at a time; wider screens show everything.
+  const tabbed = useLayout() === 'mobile'
+  const [view, setView] = useState<FishingView>('overview')
+  const shows = (v: FishingView) => !tabbed || view === v
   const firstWindow = spans.length ? checks.findIndex((c) => c.hour.time.getTime() === spans[0].start.getTime()) : 0
   const selectedIndex = picked !== null && picked < checks.length ? picked : Math.max(0, firstWindow)
   const current = checks[selectedIndex]
@@ -246,133 +272,147 @@ function SeaPage({ place, forecast, marine }: { place: Place; forecast: Forecast
         </p>
       )}
 
-      <section aria-label="The next days at a glance" className={styles.days}>
-        {days.map((d) => (
-          <DayBlock key={d.key} day={d} label={relativeDay(d.first, tz, now)} units={units} tz={tz} />
-        ))}
-      </section>
+      {tabbed && <Segmented label="Fishing view" options={VIEWS} value={view} onChange={setView} />}
 
-      <section aria-labelledby="limits-heading" className={styles.boat}>
-        <div className={styles.boatLine}>
-          <h3 id="limits-heading" className={styles.boatTitle}>
-            Your limits
-          </h3>
-          <p className={styles.boatSummary}>{limitsSummary(limits, units)}</p>
-          <Button
-            size="sm"
-            aria-expanded={editing}
-            aria-controls="limits-form"
-            onClick={() => setEditing((v) => !v)}
-          >
-            {editing ? 'Done' : 'Edit limits'}
-          </Button>
-        </div>
-        {editing && (
-          <div id="limits-form">
-            <LimitsForm limits={limits} onChange={setLimits} />
+      {shows('overview') && (
+        <>
+          <section aria-label="The next days at a glance" className={styles.days}>
+            {days.map((d) => (
+              <DayBlock key={d.key} day={d} label={relativeDay(d.first, tz, now)} units={units} tz={tz} />
+            ))}
+          </section>
+
+          <section aria-labelledby="limits-heading" className={styles.boat}>
+            <div className={styles.boatLine}>
+              <h3 id="limits-heading" className={styles.boatTitle}>
+                Your limits
+              </h3>
+              <p className={styles.boatSummary}>{limitsSummary(limits, units)}</p>
+              <Button
+                size="sm"
+                aria-expanded={editing}
+                aria-controls="limits-form"
+                onClick={() => setEditing((v) => !v)}
+              >
+                {editing ? 'Done' : 'Edit limits'}
+              </Button>
+            </div>
+            {editing && (
+              <div id="limits-form">
+                <LimitsForm limits={limits} onChange={setLimits} />
+              </div>
+            )}
+          </section>
+        </>
+      )}
+
+      {shows('hourly') && (
+        <>
+          <section aria-labelledby="hours-heading" className={styles.card}>
+            <h3 id="hours-heading" className={styles.blockTitle}>
+              Next {checks.length} hours <span className={styles.blockQualifier}>model forecast</span>
+            </h3>
+            <p className={styles.summary}>
+              {spans.length === 0 ? (
+                <>No stretch of two or more hours is within your limits in the next {checks.length} hours.</>
+              ) : (
+                <>
+                  Within your limits:{' '}
+                  {spans.map((s, i) => (
+                    <span key={s.start.getTime()}>
+                      {i > 0 && '; '}
+                      <strong>
+                        {when(s.start)}–{formatHour(s.end, tz, units.clock)}
+                      </strong>{' '}
+                      ({s.hours} h)
+                    </span>
+                  ))}
+                  .
+                </>
+              )}
+            </p>
+            {marine.offshore.length === 0 && (
+              <p className={styles.farNote}>
+                No open-sea points were found around this spot, so only the coastal cell is checked.
+              </p>
+            )}
+            <SeaGrid
+              checks={checks}
+              weather={forecast.hourly}
+              daily={forecast.daily}
+              opinion={opinion.status === 'ready' ? opinion.data.hours : null}
+              tides={tides}
+              limits={limits}
+              units={units}
+              timeZone={tz}
+              now={now}
+              step={step}
+              onStep={setStep}
+              selected={selectedIndex}
+              onSelect={setPicked}
+            />
+            {current && (
+              <HourDetail
+                check={current}
+                units={units}
+                when={when}
+                limits={limits}
+                opinion={opinion}
+                onRetryOpinion={() => setOpinionAttempt((n) => n + 1)}
+              />
+            )}
+          </section>
+        </>
+      )}
+
+      {shows('tides') && (
+        <>
+          <div className={styles.pair}>
+              <section aria-labelledby="tides-heading" className={styles.card}>
+              <h3 id="tides-heading" className={styles.blockTitle}>
+                Tides <span className={styles.blockQualifier}>approximate, not for navigation</span>
+              </h3>
+              {tides.length === 0 ? (
+                <p className={styles.note}>The model sent no sea-level values to find high and low water.</p>
+              ) : (
+                <ul className={styles.tides}>
+                  {tides.filter((t) => t.time <= checks[checks.length - 1].hour.time).map((t) => (
+                    <li key={t.time.getTime()}>
+                      <span className={styles.tideKind}>{t.kind === 'high' ? 'High' : 'Low'}</span>{' '}
+                      <span className={styles.mono}>about {when(t.time)}</span>{' '}
+                      <span className={styles.muted}>
+                        ({t.level >= 0 ? '+' : '−'}
+                        {formatWaveHeight(Math.abs(t.level), units)})
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className={styles.note}>
+                From the model’s sea level (tide plus surge), so times are within about half an hour. Use the{' '}
+                <a href={SANHO_URL} target="_blank" rel="noreferrer">
+                  SA Navy Hydrographic Office
+                </a>{' '}
+                tide tables for anything that matters.
+              </p>
+            </section>
+
+            <section aria-labelledby="solunar-heading" className={styles.card}>
+              <h3 id="solunar-heading" className={styles.blockTitle}>
+                Moon and solunar times <span className={styles.blockQualifier}>traditional guide, not a forecast</span>
+              </h3>
+              <SolunarTimes
+                lat={place.lat}
+                lon={place.lon}
+                daily={forecast.daily}
+                timeZone={tz}
+                clock={units.clock}
+                now={now}
+              />
+            </section>
           </div>
-        )}
-      </section>
-
-      <section aria-labelledby="hours-heading" className={styles.card}>
-        <h3 id="hours-heading" className={styles.blockTitle}>
-          Next {checks.length} hours <span className={styles.blockQualifier}>model forecast</span>
-        </h3>
-        <p className={styles.summary}>
-          {spans.length === 0 ? (
-            <>No stretch of two or more hours is within your limits in the next {checks.length} hours.</>
-          ) : (
-            <>
-              Within your limits:{' '}
-              {spans.map((s, i) => (
-                <span key={s.start.getTime()}>
-                  {i > 0 && '; '}
-                  <strong>
-                    {when(s.start)}–{formatHour(s.end, tz, units.clock)}
-                  </strong>{' '}
-                  ({s.hours} h)
-                </span>
-              ))}
-              .
-            </>
-          )}
-        </p>
-        {marine.offshore.length === 0 && (
-          <p className={styles.farNote}>
-            No open-sea points were found around this spot, so only the coastal cell is checked.
-          </p>
-        )}
-        <SeaGrid
-          checks={checks}
-          weather={forecast.hourly}
-          daily={forecast.daily}
-          opinion={opinion.status === 'ready' ? opinion.data.hours : null}
-          tides={tides}
-          limits={limits}
-          units={units}
-          timeZone={tz}
-          now={now}
-          step={step}
-          onStep={setStep}
-          selected={selectedIndex}
-          onSelect={setPicked}
-        />
-        {current && (
-          <HourDetail
-            check={current}
-            units={units}
-            when={when}
-            limits={limits}
-            opinion={opinion}
-            onRetryOpinion={() => setOpinionAttempt((n) => n + 1)}
-          />
-        )}
-      </section>
-
-      <div className={styles.pair}>
-          <section aria-labelledby="tides-heading" className={styles.card}>
-          <h3 id="tides-heading" className={styles.blockTitle}>
-            Tides <span className={styles.blockQualifier}>approximate, not for navigation</span>
-          </h3>
-          {tides.length === 0 ? (
-            <p className={styles.note}>The model sent no sea-level values to find high and low water.</p>
-          ) : (
-            <ul className={styles.tides}>
-              {tides.filter((t) => t.time <= checks[checks.length - 1].hour.time).map((t) => (
-                <li key={t.time.getTime()}>
-                  <span className={styles.tideKind}>{t.kind === 'high' ? 'High' : 'Low'}</span>{' '}
-                  <span className={styles.mono}>about {when(t.time)}</span>{' '}
-                  <span className={styles.muted}>
-                    ({t.level >= 0 ? '+' : '−'}
-                    {formatWaveHeight(Math.abs(t.level), units)})
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <p className={styles.note}>
-            From the model’s sea level (tide plus surge), so times are within about half an hour. Use the{' '}
-            <a href={SANHO_URL} target="_blank" rel="noreferrer">
-              SA Navy Hydrographic Office
-            </a>{' '}
-            tide tables for anything that matters.
-          </p>
-        </section>
-
-        <section aria-labelledby="solunar-heading" className={styles.card}>
-          <h3 id="solunar-heading" className={styles.blockTitle}>
-            Moon and solunar times <span className={styles.blockQualifier}>traditional guide, not a forecast</span>
-          </h3>
-          <SolunarTimes
-            lat={place.lat}
-            lon={place.lon}
-            daily={forecast.daily}
-            timeZone={tz}
-            clock={units.clock}
-            now={now}
-          />
-        </section>
-      </div>
+        </>
+      )}
 
       <details className={styles.about}>
         <summary>About this data</summary>

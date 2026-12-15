@@ -31,6 +31,48 @@
   color: var(--text-3);
 }
 
+/* A folded card: the whole heading row opens it. */
+.title:has(.fold) {
+  flex: 1 1 auto;
+}
+
+.fold {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--hit-min);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fold::after {
+  content: '';
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: var(--space-1);
+  border-right: 1.5px solid var(--text-2);
+  border-bottom: 1.5px solid var(--text-2);
+  rotate: 45deg;
+  transition: rotate var(--dur-fast) var(--ease-out);
+}
+
+.fold[aria-expanded='true']::after {
+  rotate: -135deg;
+}
+
+.fold:hover::after {
+  border-color: var(--text-1);
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
