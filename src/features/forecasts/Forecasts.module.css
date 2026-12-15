@@ -37,6 +37,12 @@
   gap: var(--space-1);
 }
 
+.placeActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 .title {
   font-size: var(--text-xl);
 }

@@ -182,4 +182,34 @@ describe('Forecasts page', () => {
     // Attribution with the forecast, and again with the hail index.
     expect(screen.getAllByRole('link', { name: 'Open-Meteo.com' }).length).toBeGreaterThanOrEqual(2)
   })
+
+  describe('on a phone', () => {
+    beforeEach(() => {
+      vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }))
+    })
+    afterEach(() => vi.unstubAllGlobals())
+
+    it('starts with charts and technical detail closed, and opens them on request', async () => {
+      api.fetchForecast.mockResolvedValue(synthetic())
+      setup()
+      await userEvent.click(screen.getByRole('button', { name: 'pick' }))
+      const hailCard = await screen.findByRole('region', { name: /Hail risk/ })
+      expect(api.fetchHail).not.toHaveBeenCalled()
+      expect(screen.queryAllByTestId('chart')).toHaveLength(0)
+      const toggle = within(hailCard).getByRole('button', { name: /Hail risk/ })
+      expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      await userEvent.click(toggle)
+      expect(api.fetchHail).toHaveBeenCalledOnce()
+      expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    })
+
+    it('never closes the model signals when a rule is met', async () => {
+      const f = synthetic()
+      api.fetchForecast.mockResolvedValue({ ...f, hourly: f.hourly.map((h) => ({ ...h, windSpeed: 80 })) })
+      setup()
+      await userEvent.click(screen.getByRole('button', { name: 'pick' }))
+      const signals = await screen.findByRole('region', { name: /Model signals/ })
+      expect(within(signals).getByRole('heading', { name: 'Gale-force wind' })).toBeInTheDocument()
+    })
+  })
 })

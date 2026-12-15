@@ -358,4 +358,24 @@ describe('Fishing page', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
     expect(await screen.findByRole('region', { name: /Next \d+ hours/ })).toBeInTheDocument()
   })
+
+  describe('on a phone', () => {
+    beforeEach(() => {
+      vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }))
+    })
+    afterEach(() => vi.unstubAllGlobals())
+
+    it('shows one part at a time, with warnings and the safety line always there', async () => {
+      await setup()
+      await screen.findByRole('region', { name: 'The next days at a glance' })
+      expect(screen.queryByRole('region', { name: /Next \d+ hours/ })).not.toBeInTheDocument()
+      await userEvent.click(screen.getByRole('radio', { name: 'Hourly' }))
+      expect(screen.getByRole('region', { name: /Next \d+ hours/ })).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: 'The next days at a glance' })).not.toBeInTheDocument()
+      await userEvent.click(screen.getByRole('radio', { name: 'Tides & moon' }))
+      expect(screen.getByRole('region', { name: /Tides/ })).toBeInTheDocument()
+      expect(screen.getByRole('region', { name: 'Official warnings' })).toBeInTheDocument()
+      expect(screen.getByText(/it does not decide what is safe/)).toBeInTheDocument()
+    })
+  })
 })

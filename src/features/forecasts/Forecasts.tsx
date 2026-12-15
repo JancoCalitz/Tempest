@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useSelection } from '../../app/selectionContext'
+import { useLayout } from '../../app/useLayout'
 import { useNow } from '../../app/useNow'
 import { useUnits } from '../../app/unitsContext'
 import { Card } from '../../components/Card'
@@ -32,9 +33,11 @@ import {
 } from '../charts/forecastCharts'
 import { CompareView } from '../compare/Compare'
 import { ModelSignals } from '../alerts/ModelSignals'
+import { SIGNAL_HOURS, modelSignals } from '../alerts/signalRules'
 import { HailRisk } from '../hail/HailRisk'
 import { OfficialWarnings } from '../alerts/OfficialWarnings'
 import { SaveToggle } from '../places/SaveToggle'
+import { ShareLink } from '../places/ShareLink'
 import { placeLabel, placeSubtitle } from '../search/place'
 import { SourceNote } from '../weather/SourceNote'
 import { WeatherStatus } from '../weather/WeatherStatus'
@@ -123,6 +126,13 @@ function ForecastPage({ forecast }: { forecast: Forecast }) {
     () => upcomingHours(forecast.hourly, new Date(hourStart), GRID_HOURS + 2),
     [forecast, hourStart],
   )
+  // Small screens open with the weather; charts and technical detail start closed.
+  const folded = useLayout() === 'mobile'
+  // Never closed over something the rules have flagged.
+  const signalled = useMemo(
+    () => modelSignals(upcomingHours(forecast.hourly, new Date(hourStart), SIGNAL_HOURS), units).some((s) => s.status === 'met'),
+    [forecast, hourStart, units],
+  )
   const subtitle = selected ? placeSubtitle(selected) : ''
 
   return (
@@ -134,7 +144,12 @@ function ForecastPage({ forecast }: { forecast: Forecast }) {
             {subtitle ? `${subtitle} · ` : ''}times local ({forecast.timezoneAbbreviation})
           </p>
         </div>
-        {selected && <SaveToggle place={selected} />}
+        {selected && (
+          <div className={styles.placeActions}>
+            <SaveToggle place={selected} />
+            <ShareLink place={selected} />
+          </div>
+        )}
       </header>
 
       {selected && (
@@ -169,14 +184,14 @@ function ForecastPage({ forecast }: { forecast: Forecast }) {
         </Disclosure>
       </Card>
 
-      <HourlyCharts forecast={forecast} hourStart={hourStart} />
-      <DailyCharts forecast={forecast} />
+      <HourlyCharts forecast={forecast} hourStart={hourStart} folded={folded} />
+      <DailyCharts forecast={forecast} folded={folded} />
 
-      <Card heading="Model signals" qualifier="not warnings">
+      <Card heading="Model signals" qualifier="not warnings" folded={folded && !signalled}>
         <ModelSignals forecast={forecast} now={now} />
       </Card>
 
-      <Card heading="Hail risk" qualifier="model-derived index">
+      <Card heading="Hail risk" qualifier="model-derived index" folded={folded}>
         <HailRisk lat={selected?.lat ?? forecast.gridLat} lon={selected?.lon ?? forecast.gridLon} timeZone={forecast.timezone} now={now} />
       </Card>
 
@@ -185,7 +200,7 @@ function ForecastPage({ forecast }: { forecast: Forecast }) {
   )
 }
 
-function HourlyCharts({ forecast, hourStart }: { forecast: Forecast; hourStart: number }) {
+function HourlyCharts({ forecast, hourStart, folded }: { forecast: Forecast; hourStart: number; folded: boolean }) {
   const { units } = useUnits()
   const [metric, setMetric] = useState<HourlyMetric>('temperature')
   const chartHours = useMemo(
@@ -199,6 +214,7 @@ function HourlyCharts({ forecast, hourStart }: { forecast: Forecast; hourStart: 
   return (
     <Card
       heading={`Hourly charts, next ${Math.round(chartHours.length / 24)} days`}
+      folded={folded}
       actions={<Segmented label="Hourly variable" options={HOURLY_METRICS} value={metric} onChange={setMetric} />}
     >
       {charts.map((c) => (
@@ -208,7 +224,7 @@ function HourlyCharts({ forecast, hourStart }: { forecast: Forecast; hourStart: 
   )
 }
 
-function DailyCharts({ forecast }: { forecast: Forecast }) {
+function DailyCharts({ forecast, folded }: { forecast: Forecast; folded: boolean }) {
   const { units } = useUnits()
   const [metric, setMetric] = useState<DailyMetric>('temperature')
   const charts = useMemo(
@@ -218,6 +234,7 @@ function DailyCharts({ forecast }: { forecast: Forecast }) {
   return (
     <Card
       heading={`Daily charts, ${forecast.daily.length} days`}
+      folded={folded}
       actions={<Segmented label="Daily variable" options={DAILY_METRICS} value={metric} onChange={setMetric} />}
     >
       {charts.map((c) => (
