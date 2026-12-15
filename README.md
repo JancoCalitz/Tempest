@@ -73,7 +73,10 @@ On phones the details open as a sheet over the globe. Tap or drag its handle to 
 ## Forecasts, saved places and comparisons
 
 - **Forecasts → This place** reads from the top down: official warnings, the current hour, the next 48 hours as a grid (1 h or 3 h columns), then one row per day for 16 days. Hourly and daily charts, model signals and hail risk follow. In the 3 h view the first column runs from the current hour to the next three-hour mark; rain is the total of the hours in the column and rain chance is the highest of them; if any hour is missing, so is the value. Charts show one variable at a time, never use two y-axes, and each has a written summary for screen readers. Days 8–16 are marked as lower confidence.
-- **Save place** (on Explore or Forecasts) keeps a place in this browser's localStorage, up to 12. Nothing is synced or sent anywhere. Saved places appear in the Explore panel and as grey markers on the globe.
+- **Search** offers *Use my location* and your saved places before you type, in every section. The last place you selected is still selected on your next visit.
+- **Share link** (on Explore, Forecasts and Fishing) opens the same section at the same place: the share sheet on phones, the clipboard elsewhere.
+- On phones, the charts, hail risk and model signals start closed. Model signals stay open when a rule is met.
+- **Save place** (on Explore, Forecasts or Fishing) keeps a place in this browser's localStorage, up to 12. Nothing is synced or sent anywhere. Saved places appear in the Explore panel and as grey markers on the globe.
 - **Forecasts → Compare saved places** charts up to three saved places side by side for the next 7 days: daily high, low, precipitation, chance of precipitation or gusts. The limit is three because their colours must stay distinguishable from one another, including for colour-blind readers. Each place also has its own line style and an end label. Days are each place's own local calendar days.
 
 ## Forecast layers and the timeline
@@ -215,6 +218,8 @@ Tempest has no accounts, no server of its own and no analytics or tracking.
 
 - Your browser sends search text and selected coordinates directly to Open-Meteo for place search and weather data, and the coordinates to the US, Canadian or German weather service when Tempest checks warnings for a place they might cover. South African warnings come from Tempest's own relay on Cloudflare (or its copy on GitHub Pages), which return every warning in force, so no coordinates are sent for them. Those services see your IP address, as with any website.
 - Globe imagery is loaded from Cesium ion when a token is configured. The rain-now and satellite layers load map tiles from LibreWXR for the area in view; your selected place is not sent.
+- "Use my location" asks the browser for permission, and only when chosen. The position is rounded to about 1 km and then used like any other selected place.
+- Share links carry the place's name and coordinates after the `#`, which browsers do not send to the host.
 - Units, the last selected place, saved places, display settings, fishing limits and loaded climate normals are stored in this browser's localStorage only. Clearing site data removes them.
 
 ## Browser support and testing

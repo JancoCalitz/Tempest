@@ -20,6 +20,10 @@ export function AboutPrivacy() {
         </a>{' '}
         for the area in view, without your selected place.
       </p>
+      <p>
+        “Use my location” asks your browser for permission first. The position is rounded to about 1 km and then used like
+        any other place. A shared link contains the place’s name and coordinates.
+      </p>
       <p>Units, your last selected place, saved places, display settings, fishing limits and loaded normals are kept in this browser only.</p>
       <p>
         Tempest is a personal, non-commercial project and not a warning authority.{' '}
