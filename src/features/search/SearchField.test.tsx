@@ -43,6 +43,7 @@ function setup(onChosen = vi.fn()) {
 }
 
 beforeEach(() => {
+  localStorage.clear()
   search.fn.mockReset()
 })
 
@@ -122,5 +123,53 @@ describe('SearchField', () => {
     await waitFor(() => expect(input).toHaveAttribute('aria-expanded', 'false'))
     await userEvent.keyboard('{Escape}')
     expect(input).toHaveValue('')
+  })
+
+  it('offers the saved places before anything is typed, without searching', async () => {
+    localStorage.setItem('tempest.places.v1', JSON.stringify([capeTown]))
+    const { input } = setup()
+    await userEvent.click(input)
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+      expect.stringMatching(/^Use my location/),
+      'Cape TownSaved · Western Cape, South Africa',
+    ])
+    // Enter alone must not trigger a shortcut.
+    await userEvent.keyboard('{Enter}')
+    expect(screen.getByTestId('selected')).toHaveTextContent('')
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}')
+    expect(screen.getByTestId('selected')).toHaveTextContent('Cape Town')
+    expect(input).toHaveValue('Cape Town')
+    expect(search.fn).not.toHaveBeenCalled()
+  })
+})
+
+describe('Use my location', () => {
+  const geo = { getCurrentPosition: vi.fn() }
+  beforeEach(() => {
+    geo.getCurrentPosition.mockReset()
+    Object.defineProperty(navigator, 'geolocation', { value: geo, configurable: true })
+  })
+
+  it('asks only when chosen, and rounds the position', async () => {
+    geo.getCurrentPosition.mockImplementation((ok: PositionCallback) =>
+      ok({ coords: { latitude: -34.395771, longitude: 20.838529 } } as GeolocationPosition),
+    )
+    const { input, onChosen } = setup()
+    await userEvent.click(input)
+    expect(geo.getCurrentPosition).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('option', { name: /Use my location/ }))
+    expect(onChosen).toHaveBeenCalledWith({ lat: -34.4, lon: 20.84, name: 'My location', origin: 'device' })
+    expect(screen.getByTestId('selected')).toHaveTextContent('My location')
+  })
+
+  it('explains a refusal and leaves the search usable', async () => {
+    geo.getCurrentPosition.mockImplementation((_: PositionCallback, fail: PositionErrorCallback) =>
+      fail({ code: 1 } as GeolocationPositionError),
+    )
+    const { input } = setup()
+    await userEvent.click(input)
+    await userEvent.click(screen.getByRole('option', { name: /Use my location/ }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Location access is blocked for this site')
+    expect(input).toBeEnabled()
   })
 })

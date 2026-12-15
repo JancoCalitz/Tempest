@@ -18,8 +18,8 @@ export interface Place {
   countryCode?: string
   /** IANA timezone, when known from geocoding. */
   timezone?: string
-  /** Where the place came from: search result or a point on the globe. */
-  origin: 'search' | 'globe'
+  /** Where the place came from: a search result, a point on the globe or the device's own position. */
+  origin: 'search' | 'globe' | 'device'
 }
 
 /** Where a dataset came from and when Tempest fetched it. */
