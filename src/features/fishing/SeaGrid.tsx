@@ -16,6 +16,7 @@ import {
   waveUnit,
   type UnitPreferences,
 } from '../../utils/units'
+import { hourColumns } from '../../utils/hourColumns'
 import { isDaylight } from '../../utils/sun'
 import { STATUS_TEXT, type FishingLimits, type HourCheck, type HourStatus, type TideTurn } from './fishingRules'
 import styles from '../../components/HourGrid.module.css'
@@ -25,20 +26,10 @@ export type GridStep = 1 | 3
 /** Worst first: a column standing for several hours shows the worst of them. */
 const STATUS_RANK: Record<HourStatus, number> = { warning: 3, outside: 2, unknown: 1, within: 0 }
 
-/** Shading steps, in km/h and m: darker cells are stronger. */
+/** Shading steps, in km/h and m: brighter cells are stronger. */
 const WIND_STEPS = [10, 20, 30, 40]
 const GUST_STEPS = [15, 30, 45, 60]
 const WAVE_STEPS = [0.5, 1, 1.5, 2.5]
-
-const hourFormats = new Map<string, Intl.DateTimeFormat>()
-function localHour(d: Date, timeZone: string): number {
-  let f = hourFormats.get(timeZone)
-  if (!f) {
-    f = new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone })
-    hourFormats.set(timeZone, f)
-  }
-  return Number(f.format(d))
-}
 
 function level(value: number | null, steps: number[]): number {
   return value === null ? 0 : steps.filter((s) => value >= s).length
@@ -94,9 +85,9 @@ export function SeaGrid(props: Props) {
   const opinionByTime = new Map((opinion ?? []).map((o) => [o.time.getTime(), o]))
 
   const columns: Column[] = []
-  checks.forEach((check, index) => {
-    if (step === 3 && localHour(check.hour.time, tz) % 3 !== 0) return
-    const span = checks.slice(index, index + step)
+  for (const { start: index, end: stop } of hourColumns(checks.map((c) => c.hour.time), step, tz)) {
+    const check = checks[index]
+    const span = checks.slice(index, stop)
     const worst = span.reduce((a, b) => (STATUS_RANK[b.status] > STATUS_RANK[a.status] ? b : a))
     const t = check.hour.time.getTime()
     const end = t + span.length * 3_600_000
@@ -122,7 +113,7 @@ export function SeaGrid(props: Props) {
       tides: tides.filter((x) => x.time.getTime() >= t && x.time.getTime() < end),
       daylight: isDaylight(check.hour.time, daily) ?? true,
     })
-  })
+  }
 
   const days: { label: string; span: number }[] = []
   for (const c of columns) {
@@ -311,7 +302,7 @@ export function SeaGrid(props: Props) {
           <span className={styles.overMark} aria-hidden="true" /> Over your limit
         </li>
         <li>Arrows point where wind and waves are heading</li>
-        {step === 3 && <li>Each column’s limits mark covers all three hours</li>}
+        {step === 3 && <li>Each column’s limits mark covers every hour up to the next column</li>}
         <li>Select a time for that hour’s details</li>
       </ul>
     </div>

@@ -94,6 +94,14 @@ describe('daySummaries', () => {
     expect(days).toHaveLength(1)
   })
 
+  it('says when the forecast stops in the middle of a day, so a short window is not read as the sea turning', () => {
+    const hours = Array.from({ length: 32 }, (_, i) => hour(i)) // to 08:00 on day 2, two hours after sunrise
+    const [first, second] = daySummaries(hours.map((h) => check(h)), [], 'UTC')
+    expect(first.endsAt).toBeNull()
+    expect(second.best?.hours).toBe(2)
+    expect(second.endsAt).toEqual(new Date(SYNTHETIC_START + 32 * H))
+  })
+
   it('stops at the requested number of days', () => {
     const hours = Array.from({ length: 96 }, (_, i) => hour(i))
     expect(daySummaries(hours.map((h) => check(h)), [], 'UTC', 3)).toHaveLength(3)

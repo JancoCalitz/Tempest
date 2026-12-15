@@ -158,7 +158,7 @@ describe('Forecasts page', () => {
     const hourHeads = () => within(grid).getAllByRole('columnheader').filter((th) => th.getAttribute('scope') === 'col')
     // 3 h columns by default: 09:00 today onwards, on the hours divisible by three.
     expect(hourHeads()).toHaveLength(16)
-    expect(within(grid).getByText('total over 3 h')).toBeInTheDocument()
+    expect(within(grid).getByText('total to next column')).toBeInTheDocument()
     await userEvent.click(within(grid).getByRole('radio', { name: '1 h' }))
     expect(hourHeads()).toHaveLength(48)
     expect(within(grid).getAllByText('—').length).toBeGreaterThan(0) // null chances stay dashes

@@ -72,7 +72,7 @@ On phones the details open as a sheet over the globe. Tap or drag its handle to 
 
 ## Forecasts, saved places and comparisons
 
-- **Forecasts → This place** reads from the top down: official warnings, the current hour, the next 48 hours as a grid (1 h or 3 h columns), then one row per day for 16 days. Hourly and daily charts, model signals and hail risk follow. In 3 h columns, rain is the total of the three hours and rain chance is the highest of them; if any hour is missing, so is the value. Charts show one variable at a time, never use two y-axes, and each has a written summary for screen readers. Days 8–16 are marked as lower confidence.
+- **Forecasts → This place** reads from the top down: official warnings, the current hour, the next 48 hours as a grid (1 h or 3 h columns), then one row per day for 16 days. Hourly and daily charts, model signals and hail risk follow. In the 3 h view the first column runs from the current hour to the next three-hour mark; rain is the total of the hours in the column and rain chance is the highest of them; if any hour is missing, so is the value. Charts show one variable at a time, never use two y-axes, and each has a written summary for screen readers. Days 8–16 are marked as lower confidence.
 - **Save place** (on Explore or Forecasts) keeps a place in this browser's localStorage, up to 12. Nothing is synced or sent anywhere. Saved places appear in the Explore panel and as grey markers on the globe.
 - **Forecasts → Compare saved places** charts up to three saved places side by side for the next 7 days: daily high, low, precipitation, chance of precipitation or gusts. The limit is three because their colours must stay distinguishable from one another, including for colour-blind readers. Each place also has its own line style and an end label. Days are each place's own local calendar days.
 
@@ -153,7 +153,7 @@ Hail risk is the **Significant Hail Parameter (SHIP)** from NOAA's Storm Predict
 
 ## Fishing: sea conditions against your limits
 
-**Fishing** checks the next 48 hours at sea for the selected place against limits you set yourself. Search for a harbour or coastal town, or select a point at sea on the Explore globe.
+**Fishing** checks the next three days at sea (hour by hour for 48 hours) for the selected place against limits you set yourself. Search for a harbour or coastal town, or select a point at sea on the Explore globe.
 
 The page puts the answer first: one block per day (today and the next days with daylight in the forecast) with its longest stretch within your limits and the wind, gust and wave ranges in it; your limits folded into one line with an Edit button; then the hour-by-hour grid, tides and moon side by side, and the longer explanations under "About this data".
 

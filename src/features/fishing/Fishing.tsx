@@ -6,7 +6,7 @@ import { useUnits } from '../../app/unitsContext'
 import { Button } from '../../components/Button'
 import { EmptyState, ErrorState, LoadingState } from '../../components/States'
 import { WorkspaceMessage } from '../../components/WorkspaceMessage'
-import { MARINE_HOURS, fetchMarine, fetchSecondOpinion } from '../../services/marine'
+import { fetchMarine, fetchSecondOpinion } from '../../services/marine'
 import { WeatherServiceError } from '../../services/openMeteo'
 import { WARNING_SOURCES, candidateSources, fetchSawsCopy, sawsAlertsAt } from '../../services/warnings'
 import type { MarineForecast, MarineHour, SecondOpinion, SecondOpinionHour } from '../../types/marine'
@@ -53,6 +53,8 @@ import styles from './Fishing.module.css'
 const SAWS_MARINE_URL = 'https://www.weathersa.co.za/home/marine'
 const SANHO_URL = 'https://www.sanho.co.za/'
 const NSRI_URL = 'https://www.nsri.org.za/'
+/** Hours in the grid; the day blocks above it look further. */
+const GRID_HOURS = 48
 /** Beyond this, the sea forecast point may not reflect the chosen spot. */
 const FAR_KM = 25
 
@@ -67,7 +69,7 @@ export function FishingWorkspace() {
           <EmptyState level={2} title="Choose a launch site">
             <p>
               Search for a harbour or coastal town above, or select a point at sea on the Explore globe, to check the
-              next {MARINE_HOURS} hours of wind, waves and swell against your own limits.
+              next three days of wind, waves and swell against your own limits.
             </p>
           </EmptyState>
         </WorkspaceMessage>
@@ -163,7 +165,7 @@ function PlaceFishing({ place, forecast }: { place: Place; forecast: Forecast })
         <h2 className={styles.title}>{placeLabel(place)}</h2>
         <p className={styles.subtitle}>
           {placeSubtitle(place) ? `${placeSubtitle(place)} · ` : ''}
-          next {MARINE_HOURS} hours · times local ({forecast.timezoneAbbreviation})
+          next 3 days · times local ({forecast.timezoneAbbreviation})
         </p>
       </header>
       {marine.status === 'loading' && <LoadingState label="Loading the sea forecast" />}
@@ -206,12 +208,13 @@ function SeaPage({ place, forecast, marine }: { place: Place; forecast: Forecast
 
   // From the current hour on.
   const hours = useMemo(() => marine.hours.filter((h) => h.time.getTime() > now.getTime() - 3_600_000), [marine, now])
-  const checks = useMemo(() => {
+  const allChecks = useMemo(() => {
     const start = marine.hours.length - hours.length
     return hours.map((h, k) =>
       checkHour(h, limits, forecast.daily, alerts, openSea(marine.offshore, start + k, limits.rangeKm)),
     )
   }, [marine, hours, limits, forecast.daily, alerts])
+  const checks = useMemo(() => allChecks.slice(0, GRID_HOURS), [allChecks])
   const spans = useMemo(() => windows(checks), [checks])
   const tides = useMemo(() => tideTurns(hours), [hours])
   const [picked, setPicked] = useState<number | null>(null)
@@ -225,7 +228,7 @@ function SeaPage({ place, forecast, marine }: { place: Place; forecast: Forecast
   const sea = marine.seaPoint!
 
   const far = marine.distanceKm !== null && marine.distanceKm > FAR_KM
-  const days = daySummaries(checks, tides, tz)
+  const days = daySummaries(allChecks, tides, tz)
 
   return (
     <>
@@ -335,7 +338,7 @@ function SeaPage({ place, forecast, marine }: { place: Place; forecast: Forecast
             <p className={styles.note}>The model sent no sea-level values to find high and low water.</p>
           ) : (
             <ul className={styles.tides}>
-              {tides.map((t) => (
+              {tides.filter((t) => t.time <= checks[checks.length - 1].hour.time).map((t) => (
                 <li key={t.time.getTime()}>
                   <span className={styles.tideKind}>{t.kind === 'high' ? 'High' : 'Low'}</span>{' '}
                   <span className={styles.mono}>about {when(t.time)}</span>{' '}
@@ -764,6 +767,9 @@ function DayBlock({ day, label, units, tz }: { day: DaySummary; label: string; u
       </p>
       <p className={styles.dayLine}>
         {[wind, gusts, waves, tide].filter(Boolean).join(' · ')}
+        {day.endsAt && (
+          <strong className={styles.dayEnds}> The forecast ends at {formatHour(day.endsAt, tz, units.clock)}.</strong>
+        )}
         {!day.best && day.wind && <span className="visually-hidden"> (daylight hours)</span>}
       </p>
     </article>

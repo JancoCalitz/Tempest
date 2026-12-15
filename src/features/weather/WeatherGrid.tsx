@@ -4,6 +4,7 @@ import { Segmented } from '../../components/Segmented'
 import { DirectionArrow, SkyIcon } from '../../components/weatherIcons'
 import { scrollRegion } from '../../components/scrollRegion'
 import type { DailyPoint, HourlyPoint } from '../../types/weather'
+import { hourColumns } from '../../utils/hourColumns'
 import { isDaylight } from '../../utils/sun'
 import { formatHour, relativeDay } from '../../utils/time'
 import {
@@ -25,16 +26,6 @@ const WIND_STEPS = [10, 20, 30, 40]
 const GUST_STEPS = [15, 30, 45, 60]
 const CHANCE_STEPS = [20, 40, 60, 80]
 
-const hourFormats = new Map<string, Intl.DateTimeFormat>()
-function localHour(d: Date, timeZone: string): number {
-  let f = hourFormats.get(timeZone)
-  if (!f) {
-    f = new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone })
-    hourFormats.set(timeZone, f)
-  }
-  return Number(f.format(d))
-}
-
 function level(value: number | null, steps: number[]): number {
   return value === null ? 0 : steps.filter((s) => value >= s).length
 }
@@ -54,23 +45,20 @@ interface Props {
 /** The next hours across, one row per variable: the forecast at a glance. */
 export function WeatherGrid({ heading, hours, show = hours.length, daily, units, timeZone: tz, now }: Props) {
   const [step, setStep] = useState<Step>(3)
-  // In the 3 h view each column shows its hour; rain adds up over the three hours it stands for.
-  const columns = hours
-    .map((h, i) => ({ h, i }))
-    .filter(({ h, i }) => i < show && (step === 1 || localHour(h.time, tz) % 3 === 0))
-    .map(({ h, i }) => {
-      const span = hours.slice(i, i + step)
-      const rain = span.map((x) => x.precipitation)
-      const chance = span.map((x) => x.precipitationProbability)
-      const whole = span.length === step
-      return {
-        h,
-        day: relativeDay(h.time, tz, now),
-        rain: !whole || rain.some((v) => v === null) ? null : rain.reduce<number>((a, v) => a + (v ?? 0), 0),
-        chance: !whole || chance.some((v) => v === null) ? null : Math.max(...(chance as number[])),
-        daylight: isDaylight(h.time, daily) ?? true,
-      }
-    })
+  // Rain adds up over the hours a column stands for; the other rows show its first hour.
+  const columns = hourColumns(hours.map((h) => h.time), step, tz, show).map(({ start, end, complete }) => {
+    const h = hours[start]
+    const span = hours.slice(start, end)
+    const rain = span.map((x) => x.precipitation)
+    const chance = span.map((x) => x.precipitationProbability)
+    return {
+      h,
+      day: relativeDay(h.time, tz, now),
+      rain: !complete || rain.some((v) => v === null) ? null : rain.reduce<number>((a, v) => a + (v ?? 0), 0),
+      chance: !complete || chance.some((v) => v === null) ? null : Math.max(...(chance as number[])),
+      daylight: isDaylight(h.time, daily) ?? true,
+    }
+  })
   const days: { label: string; span: number }[] = []
   for (const c of columns) {
     if (days.at(-1)?.label === c.day) days.at(-1)!.span++
@@ -157,7 +145,7 @@ export function WeatherGrid({ heading, hours, show = hours.length, daily, units,
             {row(
               <>
                 Rain {UNIT_LABELS.precipitation[units.precipitation]}
-                {step === 3 && <span className={styles.sub}>total over 3 h</span>}
+                {step === 3 && <span className={styles.sub}>total to next column</span>}
               </>,
               (c) => formatPrecipitation(c.rain, units.precipitation, false),
               () => ({ 'data-quiet': true }),
