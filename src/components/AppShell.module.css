@@ -41,6 +41,13 @@
     'nav';
 }
 
+/* Touch: two rows of 44 px controls, so credits and globe controls clear them. */
+@media (pointer: coarse) {
+  .shell[data-layout='mobile'] {
+    --timeline-h: 7.25rem;
+  }
+}
+
 .topbar {
   grid-area: top;
   display: flex;
