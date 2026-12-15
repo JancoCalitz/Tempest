@@ -117,6 +117,11 @@ async function setup(place = SIMONS_TOWN) {
   await userEvent.click(screen.getByRole('button', { name: 'pick' }))
 }
 
+/** Switches the grid to one hour per column, where every hour has its own button. */
+async function oneHour(hours: HTMLElement) {
+  await userEvent.click(within(hours).getByRole('radio', { name: '1 h' }))
+}
+
 const copy = (alerts: SawsCopy['alerts'] = []): SawsCopy => ({ retrievedAt: new Date(NOW), alerts, via: 'copy' })
 /** A marine area around False Bay, like SAWS's "M_" zones. */
 const FALSE_BAY: number[][] = [
@@ -160,6 +165,7 @@ describe('Fishing page', () => {
     expect(summary).toHaveTextContent('Today 06:00–10:00 (4 h)')
     expect(summary).toHaveTextContent('Today 13:00–18:00 (5 h)')
     expect(summary).toHaveTextContent('Tomorrow 06:00–18:00 (12 h)')
+    await oneHour(hours)
     expect(within(hours).getByRole('button', { name: 'Today 11:00: Outside your limits' })).toBeInTheDocument()
     expect(within(hours).getByRole('button', { name: 'Today 05:00: Outside your limits' })).toBeInTheDocument()
   })
@@ -167,6 +173,7 @@ describe('Fishing page', () => {
   it('explains an hour in words when it is picked', async () => {
     await setup()
     const hours = await screen.findByRole('region', { name: /Next \d+ hours/ })
+    await oneHour(hours)
     await userEvent.click(within(hours).getByRole('button', { name: 'Today 11:00: Outside your limits' }))
     expect(within(hours).getByText('Wind 40 km/h, above your 25 km/h')).toBeInTheDocument()
     expect(within(hours).getByText('Gusts 55 km/h, above your 35 km/h')).toBeInTheDocument()
@@ -225,6 +232,7 @@ describe('Fishing page', () => {
     expect(await within(warnings).findByText('Damaging Waves')).toBeInTheDocument()
     expect(within(warnings).getByText('Overrides your limits')).toBeInTheDocument()
     const hours = screen.getByRole('region', { name: /Next \d+ hours/ })
+    await oneHour(hours)
     expect(within(hours).getByRole('button', { name: 'Tomorrow 07:00: SAWS marine warning' })).toBeInTheDocument()
     expect(within(hours).getByText(/Within your limits:/)).toHaveTextContent('Tomorrow 16:00–18:00 (2 h)')
   })
@@ -251,6 +259,7 @@ describe('Fishing page', () => {
     await setup()
     const hours = await screen.findByRole('region', { name: /Next \d+ hours/ })
     expect(within(hours).getByText(/No stretch of two or more hours/)).toBeInTheDocument()
+    await oneHour(hours)
     expect(within(hours).getByRole('button', { name: 'Today 08:00: Cannot check: data missing' })).toBeInTheDocument()
   })
 
@@ -273,6 +282,7 @@ describe('Fishing page', () => {
     const limits = screen.getByRole('region', { name: 'Your limits' })
     await userEvent.selectOptions(within(limits).getByLabelText('How far out you go'), '40 km')
     expect(within(hours).getByText(/No stretch of two or more hours/)).toBeInTheDocument()
+    await oneHour(hours)
     await userEvent.click(within(hours).getByRole('button', { name: 'Today 08:00: Outside your limits' }))
     expect(within(hours).getAllByText('Waves 1.8 m within 40 km out, above your 1.5 m').length).toBeGreaterThan(0)
   })
@@ -301,6 +311,7 @@ describe('Fishing page', () => {
     const second = await within(hours).findByRole('region', { name: /Second opinion: GFS and WW3/ })
     expect(within(second).getByText(/^1\.2 m · 7 s from SE$/)).toBeInTheDocument()
     expect(within(second).queryByText(/above your/)).not.toBeInTheDocument()
+    await oneHour(hours)
     await userEvent.click(within(hours).getByRole('button', { name: /^Today 08:00:/ }))
     expect(within(second).getByText(/above your 1\.5 m/)).toBeInTheDocument()
     expect(within(second).getByText(/for comparison only/)).toBeInTheDocument()

@@ -5,7 +5,6 @@ import { useNow } from '../../app/useNow'
 import { useUnits } from '../../app/unitsContext'
 import { EmptyState, ErrorState, LoadingState } from '../../components/States'
 import { WorkspaceMessage } from '../../components/WorkspaceMessage'
-import { scrollRegion } from '../../components/scrollRegion'
 import { MARINE_HOURS, fetchMarine, fetchSecondOpinion } from '../../services/marine'
 import { WeatherServiceError } from '../../services/openMeteo'
 import { WARNING_SOURCES, candidateSources, fetchSawsCopy, sawsAlertsAt } from '../../services/warnings'
@@ -29,8 +28,10 @@ import { placeLabel, placeSubtitle } from '../search/place'
 import { SourceNote } from '../weather/SourceNote'
 import { WeatherStatus } from '../weather/WeatherStatus'
 import { LimitsForm } from './LimitsForm'
+import { SeaGrid, type GridStep } from './SeaGrid'
 import { SolunarTimes } from './SolunarTimes'
 import {
+  STATUS_TEXT,
   checkHour,
   isMarineWarning,
   loadLimits,
@@ -40,7 +41,6 @@ import {
   windows,
   type FishingLimits,
   type HourCheck,
-  type HourStatus,
   type OpenSea,
   type Reason,
 } from './fishingRules'
@@ -51,13 +51,6 @@ const SANHO_URL = 'https://www.sanho.co.za/'
 const NSRI_URL = 'https://www.nsri.org.za/'
 /** Beyond this, the sea forecast point may not reflect the chosen spot. */
 const FAR_KM = 25
-
-const STATUS_TEXT: Record<HourStatus, string> = {
-  within: 'Within your limits',
-  outside: 'Outside your limits',
-  warning: 'SAWS marine warning',
-  unknown: 'Cannot check: data missing',
-}
 
 /** Sea conditions against the user's own limits, for the selected place. */
 export function FishingWorkspace() {
@@ -219,6 +212,7 @@ function SeaPage({ place, forecast, marine }: { place: Place; forecast: Forecast
   const spans = useMemo(() => windows(checks), [checks])
   const tides = useMemo(() => tideTurns(hours), [hours])
   const [picked, setPicked] = useState<number | null>(null)
+  const [step, setStep] = useState<GridStep>(3)
   const firstWindow = spans.length ? checks.findIndex((c) => c.hour.time.getTime() === spans[0].start.getTime()) : 0
   const selectedIndex = picked !== null && picked < checks.length ? picked : Math.max(0, firstWindow)
   const current = checks[selectedIndex]
@@ -265,7 +259,21 @@ function SeaPage({ place, forecast, marine }: { place: Place; forecast: Forecast
             </>
           )}
         </p>
-        <HourStrip checks={checks} selected={selectedIndex} onSelect={setPicked} tz={tz} now={now} units={units} />
+        <SeaGrid
+          checks={checks}
+          weather={forecast.hourly}
+          daily={forecast.daily}
+          opinion={opinion.status === 'ready' ? opinion.data.hours : null}
+          tides={tides}
+          limits={limits}
+          units={units}
+          timeZone={tz}
+          now={now}
+          step={step}
+          onStep={setStep}
+          selected={selectedIndex}
+          onSelect={setPicked}
+        />
         {current && (
           <HourDetail
             check={current}
@@ -276,12 +284,6 @@ function SeaPage({ place, forecast, marine }: { place: Place; forecast: Forecast
             onRetryOpinion={() => setOpinionAttempt((n) => n + 1)}
           />
         )}
-        <details className={styles.tableToggle}>
-          <summary>Table: hour by hour</summary>
-          <div className={styles.scroll} {...scrollRegion('Hour-by-hour sea conditions')}>
-            <HourTable checks={checks} units={units} when={when} rangeKm={limits.rangeKm} />
-          </div>
-        </details>
       </section>
 
       <section aria-labelledby="tides-heading" className={styles.block}>
@@ -444,72 +446,6 @@ function MarineWarnings({
           SAWS marine page
         </a>
       </p>
-    </div>
-  )
-}
-
-function HourStrip({
-  checks,
-  selected,
-  onSelect,
-  tz,
-  now,
-  units,
-}: {
-  checks: HourCheck[]
-  selected: number
-  onSelect: (i: number) => void
-  tz: string
-  now: Date
-  units: UnitPreferences
-}) {
-  // Group by local day for the labels.
-  const days: { label: string; items: { check: HourCheck; index: number }[] }[] = []
-  checks.forEach((check, index) => {
-    const label = relativeDay(check.hour.time, tz, now)
-    if (days.at(-1)?.label !== label) days.push({ label, items: [] })
-    days.at(-1)!.items.push({ check, index })
-  })
-  return (
-    <div className={styles.stripWrap}>
-      <div className={styles.strip} {...scrollRegion('Hours against your limits')}>
-        {days.map((d) => (
-          <div key={d.label} className={styles.stripDay} role="group" aria-label={d.label}>
-            <span className={styles.stripDayLabel} aria-hidden="true">
-              {d.label}
-            </span>
-            <div className={styles.stripCells}>
-              {d.items.map(({ check, index }) => {
-                const time = formatHour(check.hour.time, tz, units.clock)
-                return (
-                  <button
-                    key={index}
-                    type="button"
-                    className={styles.cell}
-                    data-status={check.status}
-                    aria-pressed={index === selected}
-                    aria-label={`${d.label} ${time}: ${STATUS_TEXT[check.status]}`}
-                    onClick={() => onSelect(index)}
-                  >
-                    <span className={styles.cellMark} aria-hidden="true" />
-                    <span className={styles.cellTime} aria-hidden="true">
-                      {time.replace(/:00$/, '')}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-        ))}
-      </div>
-      <ul className={styles.key} aria-label="Key">
-        {(['within', 'outside', 'warning', 'unknown'] as const).map((s) => (
-          <li key={s}>
-            <span className={styles.cellMark} data-status={s} aria-hidden="true" />
-            {STATUS_TEXT[s]}
-          </li>
-        ))}
-      </ul>
     </div>
   )
 }
@@ -728,57 +664,5 @@ function OpinionPanel({
         bay. When the two disagree, plan for the rougher one.
       </p>
     </section>
-  )
-}
-
-function HourTable({
-  checks,
-  units,
-  when,
-  rangeKm,
-}: {
-  checks: HourCheck[]
-  units: UnitPreferences
-  when: (d: Date) => string
-  rangeKm: number
-}) {
-  return (
-    <table className={styles.table}>
-      <caption className="visually-hidden">Sea conditions and your limits, hour by hour</caption>
-      <thead>
-        <tr>
-          <th scope="col">Time</th>
-          <th scope="col">Your limits</th>
-          <th scope="col">Wind / gusts</th>
-          <th scope="col">Open sea ≤ {rangeKm} km</th>
-          <th scope="col">Waves at the coast</th>
-          <th scope="col">Swell</th>
-          <th scope="col">Why</th>
-        </tr>
-      </thead>
-      <tbody>
-        {checks.map((c) => (
-          <tr key={c.hour.time.getTime()}>
-            <th scope="row" className={styles.mono}>
-              {when(c.hour.time)}
-            </th>
-            <td>{STATUS_TEXT[c.status]}</td>
-            <td className={styles.mono}>
-              {formatWind(c.hour.wind, units.wind, false)} / {formatWind(c.hour.gusts, units.wind)}
-              {from(c.hour.windDirection)}
-            </td>
-            <td className={styles.mono}>{openText(c.open, units)}</td>
-            <td className={styles.mono}>
-              {formatWaveHeight(c.hour.waveHeight, units)} · {seconds(c.hour.wavePeriod)}
-            </td>
-            <td className={styles.mono}>
-              {formatWaveHeight(c.hour.swellHeight, units)} · {seconds(c.hour.swellPeriod)}
-              {from(c.hour.swellDirection)}
-            </td>
-            <td className={styles.why}>{c.reasons.map((r) => reasonText(r, units, rangeKm)).join('; ') || '—'}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
   )
 }
