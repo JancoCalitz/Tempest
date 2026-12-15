@@ -114,6 +114,8 @@ describe('Insights', () => {
     // Only the recent request: the 30-year reference waits for the user.
     expect(api.fetchDailyHistory).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('button', { name: 'Load 1991–2020 averages' })).toBeInTheDocument()
+    // The latest month leads, with no comparison until the reference is loaded.
+    expect(screen.getByText('Nov 2026:').closest('p')).toHaveTextContent(/^Nov 2026: 11\.0 °C on average, 30 mm of rain and snow\.$/)
   })
 
   it('loads the reference on request, shows differences, and keeps it in the browser', async () => {
@@ -122,6 +124,7 @@ describe('Insights', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Load 1991–2020 averages' }))
     expect(await screen.findByText(/Compared with the 1991–2020 average for ERA5 cell/)).toBeInTheDocument()
     expect(screen.getByText(/fewer than 30 complete years/)).toBeInTheDocument()
+    expect(screen.getByText('Nov 2026:').closest('p')).toHaveTextContent('11.0 °C on average (+1.0 from the 1991–2020 average), 30 mm of rain and snow (100% of average).')
 
     const table = screen.getByRole('table', { name: 'Monthly temperature and precipitation' })
     const nov = within(table).getByRole('rowheader', { name: 'Nov 2026' }).closest('tr')!
@@ -137,6 +140,7 @@ describe('Insights', () => {
     const day3 = within(table).getByRole('rowheader', { name: '3 days' }).closest('tr')!
     expect(within(day3).getAllByRole('cell').map((c) => c.textContent)).toEqual(['48', '3', '1.50', '+1.50'])
     expect(screen.getByText(/positive bias means forecasts ran warm/)).toBeInTheDocument()
+    expect(screen.getByText(/Compared with ERA5 reanalysis, not a thermometer/)).toHaveTextContent(/^Forecasts issued 1 day ahead missed by \d\.\d °C on average; 7 days ahead, by \d\.\d °C\./)
     expect(screen.getByText(/hour counts overstate how much evidence there is/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Forecast request' })).toHaveAttribute('href', 'https://previous-runs-api.open-meteo.com/f')
   })

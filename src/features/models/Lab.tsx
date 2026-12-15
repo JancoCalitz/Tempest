@@ -4,6 +4,8 @@ import { useSelection } from '../../app/selectionContext'
 import { useNow } from '../../app/useNow'
 import { useUnits } from '../../app/unitsContext'
 import { Button } from '../../components/Button'
+import { Card } from '../../components/Card'
+import { Disclosure } from '../../components/Disclosure'
 import { Segmented } from '../../components/Segmented'
 import { EmptyState, ErrorState, LoadingState } from '../../components/States'
 import { WorkspaceMessage } from '../../components/WorkspaceMessage'
@@ -102,49 +104,15 @@ function ModelLab({ place }: { place: Place }) {
         <h2 className={styles.title}>{placeLabel(place)}</h2>
         <p className={styles.subtitle}>
           {placeSubtitle(place) ? `${placeSubtitle(place)} · ` : ''}
-          Model forecasts for the next 7 days.
-          {forecast && ` Times are local to this location (${forecast.timezoneAbbreviation}).`}
+          next 7 days
+          {forecast && ` · times local (${forecast.timezoneAbbreviation})`}
         </p>
       </header>
 
-      <fieldset className={styles.picker}>
-        <legend className={styles.legend}>
-          Models to compare <span className={styles.hint}>up to {MAX_MODELS}</span>
-        </legend>
-        <ul className={styles.models}>
-          {MODELS.map((m) => {
-            const slot = slots.indexOf(m.id)
-            const checked = slot >= 0
-            const series = checked ? SERIES[slot] : null
-            return (
-              <li key={m.id}>
-                <label className={styles.model}>
-                  <input type="checkbox" checked={checked} disabled={!checked && full} onChange={() => toggle(m.id)} />
-                  <span
-                    className={styles.swatch}
-                    data-line={series?.line}
-                    style={series ? { ['--swatch' as string]: series.color } : undefined}
-                    aria-hidden="true"
-                  />
-                  <span className={styles.name}>{m.name}</span>
-                  <span className={styles.sub}>
-                    {m.centre} · {m.grid} grid
-                  </span>
-                  <RunStatus run={runs.get(m.id)} now={now} />
-                </label>
-              </li>
-            )
-          })}
-        </ul>
-      </fieldset>
-
-      <section aria-labelledby="lab-chart" className={styles.block}>
-        <div className={styles.blockHead}>
-          <h3 id="lab-chart" className={styles.blockTitle}>
-            Forecasts by model
-          </h3>
-          <Segmented label="Variable" options={MODEL_VARIABLES} value={variable} onChange={setVariable} />
-        </div>
+      <Card
+        heading="Forecasts by model"
+        actions={<Segmented label="Variable" options={MODEL_VARIABLES} value={variable} onChange={setVariable} />}
+      >
         {state.status === 'loading' && <LoadingState label="Loading model forecasts" />}
         {state.status === 'error' && (
           <ErrorState
@@ -153,7 +121,7 @@ function ModelLab({ place }: { place: Place }) {
             onRetry={() => setAttempt((n) => n + 1)}
           />
         )}
-        {forecast && !selected.length && <p className={styles.note}>Choose at least one model.</p>}
+        {forecast && !selected.length && <p className={styles.note}>Choose at least one model below.</p>}
         {comparison && forecast && (
           <>
             <ChartFrame
@@ -173,8 +141,13 @@ function ModelLab({ place }: { place: Place }) {
                 no gap is measured.
               </p>
             ))}
-            <details className={styles.tableToggle}>
-              <summary>Table: {comparison.summaryTitle.toLowerCase()} by model</summary>
+            {selected.length > 1 && (
+              <p className={styles.lead}>
+                Where the models sit close together, they agree; where they spread apart, the forecast is less
+                certain. The gap between them is not a probability.
+              </p>
+            )}
+            <Disclosure summary={<>Table: {comparison.summaryTitle.toLowerCase()} by model</>}>
               <p className={styles.note}>
                 Local calendar days. {NO_DATA} means the model does not cover the whole day.
               </p>
@@ -217,18 +190,47 @@ function ModelLab({ place }: { place: Place }) {
                   </tbody>
                 </table>
               </div>
-            </details>
+            </Disclosure>
             <p className={styles.note}>
               Each model’s nearest grid cell to {formatLatLon({ lat: forecast.gridLat, lon: forecast.gridLon })}. Cells
               differ in size between models.
             </p>
           </>
         )}
-      </section>
+        <Explainer runs={runs} />
+      </Card>
 
-      <RunsTable runs={runs} now={now} onRetry={() => setAttempt((n) => n + 1)} />
-
-      <Explainer runs={runs} />
+      <Card heading="Models to compare" qualifier={`up to ${MAX_MODELS}`}>
+        <fieldset className={styles.picker}>
+          <legend className="visually-hidden">Models to compare, up to {MAX_MODELS}</legend>
+          <ul className={styles.models}>
+            {MODELS.map((m) => {
+              const slot = slots.indexOf(m.id)
+              const checked = slot >= 0
+              const series = checked ? SERIES[slot] : null
+              return (
+                <li key={m.id}>
+                  <label className={styles.model}>
+                    <input type="checkbox" checked={checked} disabled={!checked && full} onChange={() => toggle(m.id)} />
+                    <span
+                      className={styles.swatch}
+                      data-line={series?.line}
+                      style={series ? { ['--swatch' as string]: series.color } : undefined}
+                      aria-hidden="true"
+                    />
+                    <span className={styles.name}>{m.name}</span>
+                    <span className={styles.sub}>
+                      {m.centre} · {m.grid} grid
+                    </span>
+                    <RunStatus run={runs.get(m.id)} now={now} />
+                  </label>
+                </li>
+              )
+            })}
+          </ul>
+        </fieldset>
+        <RunsTable runs={runs} now={now} onRetry={() => setAttempt((n) => n + 1)} />
+      </Card>
 
       {forecast && <SourceNote source={forecast.source} />}
     </div>
@@ -257,53 +259,7 @@ function RunsTable({
 }) {
   const failed = [...runs.values()].some((r) => r.status === 'error')
   return (
-    <section aria-labelledby="lab-runs" className={styles.block}>
-      <h3 id="lab-runs" className={styles.blockTitle}>
-        Model runs
-      </h3>
-      <p className={styles.note}>
-        A run is one forecast started from the observations at its initialisation time. Run times are in
-        UTC; each run becomes available a few hours after it starts.
-      </p>
-      <div className={styles.scroll} {...scrollRegion('Model runs table')}>
-        <table className={styles.table}>
-          <thead>
-            <tr>
-              <th scope="col">Model</th>
-              <th scope="col">Centre</th>
-              <th scope="col">Grid</th>
-              <th scope="col">Latest run</th>
-              <th scope="col">Available from</th>
-              <th scope="col">New run every</th>
-              <th scope="col">Output step</th>
-              <th scope="col">Forecast reaches</th>
-            </tr>
-          </thead>
-          <tbody>
-            {MODELS.map((m) => {
-              const r = runs.get(m.id)
-              const run = r?.status === 'ready' ? r.value : null
-              const missing = r?.status === 'loading' ? 'Loading…' : NO_DATA
-              const stale = run ? isRunStale(run, now) : false
-              return (
-                <tr key={m.id}>
-                  <th scope="row">{m.name}</th>
-                  <td>{m.centre}</td>
-                  <td>{m.grid}</td>
-                  <td className={styles.mono} data-stale={stale || undefined}>
-                    {run ? utc(run.initialised) : missing}
-                    {stale && ' (out of date)'}
-                  </td>
-                  <td className={styles.mono}>{run ? utc(run.available) : missing}</td>
-                  <td>{run?.updateHours ? `${run.updateHours} hours` : missing}</td>
-                  <td>{run ? hours(run.stepHours) : missing}</td>
-                  <td className={styles.mono}>{run ? utc(run.dataEnd) : missing}</td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
+    <>
       {failed && (
         <div className={styles.problem} role="alert">
           <p>Some run times could not be loaded. Their forecasts may still show above.</p>
@@ -312,7 +268,52 @@ function RunsTable({
           </Button>
         </div>
       )}
-    </section>
+      <Disclosure summary="All model runs: grid, run times and range">
+        <p className={styles.note}>
+          A run is one forecast started from the observations at its initialisation time. Run times are in
+          UTC; each run becomes available a few hours after it starts.
+        </p>
+        <div className={styles.scroll} {...scrollRegion('Model runs table')}>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th scope="col">Model</th>
+                <th scope="col">Centre</th>
+                <th scope="col">Grid</th>
+                <th scope="col">Latest run</th>
+                <th scope="col">Available from</th>
+                <th scope="col">New run every</th>
+                <th scope="col">Output step</th>
+                <th scope="col">Forecast reaches</th>
+              </tr>
+            </thead>
+            <tbody>
+              {MODELS.map((m) => {
+                const r = runs.get(m.id)
+                const run = r?.status === 'ready' ? r.value : null
+                const missing = r?.status === 'loading' ? 'Loading…' : NO_DATA
+                const stale = run ? isRunStale(run, now) : false
+                return (
+                  <tr key={m.id}>
+                    <th scope="row">{m.name}</th>
+                    <td>{m.centre}</td>
+                    <td>{m.grid}</td>
+                    <td className={styles.mono} data-stale={stale || undefined}>
+                      {run ? utc(run.initialised) : missing}
+                      {stale && ' (out of date)'}
+                    </td>
+                    <td className={styles.mono}>{run ? utc(run.available) : missing}</td>
+                    <td>{run?.updateHours ? `${run.updateHours} hours` : missing}</td>
+                    <td>{run ? hours(run.stepHours) : missing}</td>
+                    <td className={styles.mono}>{run ? utc(run.dataEnd) : missing}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Disclosure>
+    </>
   )
 }
 
@@ -324,10 +325,7 @@ function Explainer({ runs }: { runs: Map<ModelId, Loadable<ModelRun>> }) {
       : []
   })
   return (
-    <section aria-labelledby="lab-reading" className={styles.block}>
-      <h3 id="lab-reading" className={styles.blockTitle}>
-        Reading model differences
-      </h3>
+    <Disclosure summary="How to read model differences">
       <div className={styles.prose}>
         <p>
           Each line is a single deterministic run: one forecast from one starting state. Where the lines sit
@@ -350,6 +348,6 @@ function Explainer({ runs }: { runs: Map<ModelId, Loadable<ModelRun>> }) {
           </p>
         )}
       </div>
-    </section>
+    </Disclosure>
   )
 }
