@@ -226,7 +226,7 @@
   }
 }
 
-/* ---- Hour strip ---- */
+/* ---- Summary ---- */
 .summary {
   max-width: 44rem;
   font-size: var(--text-sm);
@@ -237,134 +237,6 @@
 .summary strong {
   font-weight: var(--weight-medium);
   color: var(--text-1);
-}
-
-.stripWrap {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.strip {
-  display: flex;
-  gap: var(--space-3);
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  padding-bottom: var(--space-2);
-}
-
-.stripDay {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.stripDayLabel {
-  font-size: var(--text-xs);
-  color: var(--text-3);
-  white-space: nowrap;
-}
-
-.stripCells {
-  display: flex;
-  gap: 2px;
-}
-
-.cell {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-1);
-  width: 1.75rem;
-  padding: var(--space-1) 0;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--text-3);
-  cursor: pointer;
-}
-
-.cell:hover {
-  border-color: var(--line-strong);
-  color: var(--text-1);
-}
-
-.cell[aria-pressed='true'] {
-  border-color: var(--signal);
-  color: var(--text-1);
-}
-
-.cell:disabled {
-  cursor: default;
-  opacity: 0.5;
-}
-
-@media (pointer: coarse) {
-  .cell {
-    width: 2.25rem;
-    min-height: var(--hit-min);
-  }
-}
-
-/*
- * Status is carried by shape as well as colour: solid (within), hatched
- * (outside), solid with a bar (warning), dashed outline (unknown).
- */
-.cellMark {
-  display: inline-block;
-  width: 1rem;
-  height: 1.5rem;
-  border-radius: 2px;
-  flex: none;
-}
-
-.cell[data-status='within'] .cellMark,
-.cellMark[data-status='within'] {
-  background: var(--data);
-}
-
-.cell[data-status='outside'] .cellMark,
-.cellMark[data-status='outside'] {
-  border: 1px solid var(--danger);
-  background: repeating-linear-gradient(135deg, var(--danger) 0 2px, transparent 2px 5px);
-}
-
-.cell[data-status='warning'] .cellMark,
-.cellMark[data-status='warning'] {
-  background: linear-gradient(var(--ink-0), var(--ink-0)) center / 2px 60% no-repeat, var(--danger);
-}
-
-.cell[data-status='unknown'] .cellMark,
-.cellMark[data-status='unknown'] {
-  border: 1px dashed var(--text-3);
-}
-
-.cellTime {
-  font-family: var(--font-mono);
-  font-size: 0.625rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.key {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--text-xs);
-  color: var(--text-2);
-}
-
-.key li {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.key .cellMark {
-  width: 0.75rem;
-  height: 1rem;
 }
 
 /* ---- Selected hour ---- */
@@ -413,19 +285,6 @@
 }
 
 /* ---- Table ---- */
-.tableToggle > summary {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--hit-min);
-  font-size: var(--text-sm);
-  color: var(--text-2);
-  cursor: pointer;
-}
-
-.tableToggle > summary:hover {
-  color: var(--text-1);
-}
-
 .scroll {
   overflow-x: auto;
   overscroll-behavior-x: contain;

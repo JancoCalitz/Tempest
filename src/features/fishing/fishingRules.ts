@@ -137,6 +137,13 @@ export type Reason =
 
 export type HourStatus = 'within' | 'outside' | 'warning' | 'unknown'
 
+export const STATUS_TEXT: Record<HourStatus, string> = {
+  within: 'Within your limits',
+  outside: 'Outside your limits',
+  warning: 'SAWS marine warning',
+  unknown: 'Cannot check: data missing',
+}
+
 export interface HourCheck {
   hour: MarineHour
   status: HourStatus
