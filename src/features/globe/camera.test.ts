@@ -1,13 +1,46 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_HEIGHT, MIN_HEIGHT, REGION_HEIGHT, rotationStep, selectionHeight, zoomStepHeight } from './camera'
+import { FOCUS_HEIGHT, gridBox } from './camera'
+import { MAX_HEIGHT, MIN_HEIGHT, PLACE_HEIGHT, REGION_HEIGHT, flightDuration, rotationStep, selectionHeight, zoomStepHeight } from './camera'
 
 describe('selectionHeight', () => {
-  it('zooms in to regional scale from a global view', () => {
-    expect(selectionHeight(16_000_000)).toBe(REGION_HEIGHT)
+  it('goes down to town scale for a searched place, a link or the device location', () => {
+    expect(selectionHeight(16_000_000, 'search')).toBe(PLACE_HEIGHT)
+    expect(selectionHeight(16_000_000, 'device')).toBe(PLACE_HEIGHT)
+    expect(selectionHeight(16_000_000)).toBe(PLACE_HEIGHT)
+  })
+
+  it('only comes in to regional scale for a point picked on the globe', () => {
+    expect(selectionHeight(16_000_000, 'globe')).toBe(REGION_HEIGHT)
+    expect(selectionHeight(120_000, 'globe')).toBe(120_000)
   })
 
   it('keeps the current height when already closer', () => {
-    expect(selectionHeight(120_000)).toBe(120_000)
+    expect(selectionHeight(30_000, 'search')).toBe(30_000)
+  })
+})
+
+describe('focus', () => {
+  it('stops higher for pictures that blur close up', () => {
+    expect(selectionHeight(16_000_000, 'search', 'rain')).toBe(FOCUS_HEIGHT.rain)
+    expect(selectionHeight(16_000_000, 'search', 'satellite')).toBe(FOCUS_HEIGHT.satellite)
+    expect(FOCUS_HEIGHT.rain).toBeGreaterThan(PLACE_HEIGHT)
+  })
+
+  it('frames the forecast grid around a place, with a margin', () => {
+    // Witsand's grid centres on 33° S, 21° E and spans 11 one-degree cells.
+    expect(gridBox(-34.4, 20.84)).toEqual({ west: 14.5, east: 27.5, south: -39.5, north: -26.5 })
+    expect(gridBox(-34.4, 20.84, 0)).toEqual({ west: 15.5, east: 26.5, south: -38.5, north: -27.5 })
+  })
+
+  it('wraps across the antimeridian', () => {
+    const box = gridBox(-17.7, 178.1)
+    expect(box.west).toBeGreaterThan(box.east)
+  })
+})
+
+describe('flightDuration', () => {
+  it('takes longer for a drop from the globe to a town', () => {
+    expect(flightDuration(16_000_000, PLACE_HEIGHT)).toBeGreaterThan(flightDuration(6_000_000, 4_000_000))
   })
 })
 

@@ -54,6 +54,8 @@ If a token is ever exposed beyond that, revoke it in the dashboard and create a 
 
 ## Using the globe
 
+Searching for a place, opening a shared link or using your location flies the camera to it, as close as what is shown still has detail: about 40 km above the town with no layer on, 400 km with rain now, 1,000 km with satellite cloud, and the whole forecast block filling the screen with a forecast layer (its cells are 1°, about 100 km, apart). Turning a layer on while zoomed in moves out to match. Clicking a point on the globe only brings a distant view in to regional scale, and never pulls a closer view back out. **Reset view** returns to the whole globe.
+
 | Input | Action |
 |---|---|
 | Drag / one-finger drag | Rotate |

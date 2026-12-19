@@ -43,18 +43,24 @@ import { QUALITY_SETTINGS, type GlobeQuality } from './globeQuality'
 import {
   MAX_HEIGHT,
   MIN_HEIGHT,
+  FOCUS_HEIGHT,
   flightDuration,
+  gridBox,
   prefersReducedMotion,
   rotationStep,
   selectionHeight,
   zoomStepHeight,
+  type GlobeFocus,
 } from './camera'
 import { readIonToken, type ImageryStatus } from './imagery'
 import styles from './CesiumGlobe.module.css'
 
 export interface CesiumGlobeProps {
   onImageryStatus: (status: ImageryStatus) => void
-  selected: GeoPoint | null
+  /** `origin` decides how far the camera comes in: close for a search, regional for a globe tap. */
+  selected: (GeoPoint & { origin?: 'search' | 'globe' | 'device' }) | null
+  /** What is shown around the selection, which sets how close is still useful. */
+  focus?: GlobeFocus
   onSelect: (point: GeoPoint) => void
   /** Active forecast layer at the selected valid time, if any. */
   overlay?: GlobeOverlay | null
@@ -173,6 +179,7 @@ export default function CesiumGlobe({
   warningAreas = null,
   saved = NO_SAVED,
   quality = 'standard',
+  focus = 'place',
 }: CesiumGlobeProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const creditsRef = useRef<HTMLDivElement>(null)
@@ -184,6 +191,8 @@ export default function CesiumGlobe({
   const tileLayersRef = useRef<ImageryLayer[]>([])
   const tileUrlRef = useRef<string | null>(null)
   const warningRef = useRef<Primitive[]>([])
+  /** The place and focus the camera last flew for, so only a change moves it. */
+  const flownRef = useRef<{ place: string; focus: GlobeFocus } | null>(null)
   // Latest callbacks without re-creating the widget when they change.
   const statusRef = useRef(onImageryStatus)
   const selectRef = useRef(onSelect)
@@ -440,28 +449,46 @@ export default function CesiumGlobe({
     widget.scene.requestRender()
   }, [saved])
 
-  // Reflect the selection: move the marker and fly the camera to it.
+  // Reflect the selection: move the marker, and fly the camera to it, as close as what is shown is useful.
   useEffect(() => {
     const widget = widgetRef.current
     const marker = markerRef.current
     if (!widget || !marker) return
     if (!selected) {
       marker.show = false
+      flownRef.current = null
       widget.scene.requestRender()
       return
     }
     marker.position = Cartesian3.fromDegrees(selected.lon, selected.lat, MARKER_HEIGHT)
     marker.show = true
-    widget.camera.flyTo({
-      destination: Cartesian3.fromDegrees(
-        selected.lon,
-        selected.lat,
-        selectionHeight(widget.camera.positionCartographic.height),
-      ),
-      duration: flightDuration(),
-    })
     widget.scene.requestRender()
-  }, [selected])
+
+    const place = `${selected.lat},${selected.lon}`
+    const last = flownRef.current
+    flownRef.current = { place, focus }
+    const moved = last?.place !== place
+    if (!moved && last?.focus === focus) return
+    const { camera } = widget
+    const from = camera.positionCartographic.height
+
+    // A tap on the globe only brings a distant view in: the user is already looking where they want.
+    if (moved && selected.origin === 'globe') {
+      const to = selectionHeight(from, 'globe')
+      camera.flyTo({ destination: Cartesian3.fromDegrees(selected.lon, selected.lat, to), duration: flightDuration(from, to) })
+      return
+    }
+    if (focus === 'grid') {
+      // Fit the whole forecast block to the screen, whatever its shape.
+      const b = gridBox(selected.lat, selected.lon)
+      camera.flyTo({ destination: Rectangle.fromDegrees(b.west, b.south, b.east, b.north), duration: flightDuration(from, 1_500_000) })
+      return
+    }
+    // A new place comes in close; a new layer over the same place only pulls out if the view is too close for it.
+    const to = moved ? selectionHeight(from, selected.origin, focus) : Math.max(from, FOCUS_HEIGHT[focus])
+    if (!moved && to === from) return
+    camera.flyTo({ destination: Cartesian3.fromDegrees(selected.lon, selected.lat, to), duration: flightDuration(from, to) })
+  }, [selected, focus])
 
   const zoom = (direction: 'in' | 'out') => {
     const widget = widgetRef.current
