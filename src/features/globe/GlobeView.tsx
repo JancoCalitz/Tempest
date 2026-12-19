@@ -9,6 +9,7 @@ import { useLayers } from '../layers/layersContext'
 import { buildOverlay } from '../layers/overlay'
 import { tileTemplate } from '../../services/librewxr'
 import { RAIN_CREDIT, RAIN_MAX_LEVEL, SATELLITE_CREDIT, SATELLITE_MAX_LEVEL, type ImageTiles } from './imageTiles'
+import type { GlobeFocus } from './camera'
 import { imageryNote, type ImageryStatus } from './imagery'
 import { useGlobeQuality } from './globeQuality'
 import { hasWebGL } from './webgl'
@@ -47,6 +48,9 @@ export function GlobeView() {
     [image, frame, lightning, opacity],
   )
 
+  // How close the camera should come: a forecast layer is framed whole, images stop where they blur.
+  const focus: GlobeFocus = active ? 'grid' : image ? (image.product === 'rain' ? 'rain' : 'satellite') : 'place'
+
   const areas = useMemo(
     () => (warningAreas.status === 'ready' ? warningAreas.copy.alerts.flatMap((a) => a.polygons) : null),
     [warningAreas],
@@ -75,7 +79,7 @@ export function GlobeView() {
           </WorkspaceMessage>
         }
       >
-        <CesiumGlobe onImageryStatus={setImagery} selected={selected} onSelect={selectPoint} overlay={overlay} tiles={tiles} warningAreas={areas} saved={places} quality={quality} />
+        <CesiumGlobe onImageryStatus={setImagery} selected={selected} focus={focus} onSelect={selectPoint} overlay={overlay} tiles={tiles} warningAreas={areas} saved={places} quality={quality} />
         <div className={styles.overlays}>
           {note && (
             <p className={styles.note} role="note">
