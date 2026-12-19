@@ -128,12 +128,8 @@
 }
 
 @media (max-width: 39.99rem) {
+  /* Zoom buttons stay on phones too: easier than pinching one-handed. */
   .controls {
     right: var(--space-3);
-  }
-
-  /* Touch users pinch to zoom; keep only reset to save space over the globe. */
-  .controls > button:not(:last-child) {
-    display: none;
   }
 }
