@@ -60,6 +60,7 @@ Searching for a place, opening a shared link or using your location flies the ca
 |---|---|
 | Drag / one-finger drag | Rotate |
 | Scroll / pinch | Zoom |
+| + / − / reset buttons (bottom right, on phones too) | Zoom in / out, or back to the whole globe |
 | Click / tap | Select a point |
 | Arrow keys (globe focused) | Rotate |
 | `+` / `−` | Zoom in / out |
