@@ -132,8 +132,33 @@ describe('gather', () => {
     expect(requested).toHaveLength(2)
   })
 
-  it('records a failure instead of publishing a partial list as complete', async () => {
-    const out = await gather(async (url) => (url === SAWS_FEED_URL ? ok(feed(item('B.xml', 'Mon, 14 Dec 2026 08:36:57 +0200'))) : { ok: false, status: 500, text: async () => '' }), NOW)
+  const reply = (status: number) => ({ ok: false, status, text: async () => '' })
+  const pub = 'Mon, 14 Dec 2026 08:36:57 +0200'
+  const url = (f: string) => `https://www.weathersa.co.za/Documents/Warnings/${f}`
+
+  it('keeps the warnings it can read and names the ones it cannot', async () => {
+    const names = ['WC_CAP_A.xml', 'GP_CAP_B.xml', 'C.xml']
+    const answers: Record<string, () => ReturnType<typeof ok>> = {
+      [SAWS_FEED_URL]: () => ok(feed(names.map((n) => item(n, pub)).join('') + item('GP_CAP_B.xml', pub))),
+      [url(names[0])]: () => ok(cap()),
+      [url(names[1])]: () => reply(404),
+      [url(names[2])]: () => {
+        throw new Error('timeout')
+      },
+    }
+    const out = await gather(async (u) => answers[u](), NOW)
+    expect(out.status).toBe('partial')
+    expect(out.message).toBe('2 of 3 SAWS warning files could not be read')
+    expect(out.alerts).toHaveLength(1)
+    const published = new Date(pub).toISOString()
+    expect(out.missing).toEqual([
+      { event: 'Severe Thunderstorms', region: 'Gauteng', published, link: url(names[1]), reason: 'gone' },
+      { event: 'Severe Thunderstorms', region: null, published, link: url(names[2]), reason: 'unread' },
+    ])
+  })
+
+  it('is an error when no warning file at all can be read', async () => {
+    const out = await gather(async (u) => (u === SAWS_FEED_URL ? ok(feed(item('B.xml', pub))) : reply(500)), NOW)
     expect(out).toMatchObject({ status: 'error', alerts: [] })
     expect(out.message).toMatch(/1 of 1 SAWS warning files could not be read/)
   })
@@ -180,11 +205,13 @@ describe('gatherFiles', () => {
   it('reads a long backlog over several calls, and says so until it is complete', async () => {
     const names = Array.from({ length: 7 }, (_, i) => `F${i}.xml`)
     const one = await gatherFiles(source(names).fetchText, NOW, { maxFetches: 5 })
-    expect(one.file).toMatchObject({ status: 'error', alerts: [] })
-    expect(one.file.message).toMatch(/2 SAWS warning files are still to be read/)
+    expect(one.file.status).toBe('partial')
+    expect(one.file.alerts).toHaveLength(5)
+    expect(one.file.missing?.map((m) => m.reason)).toEqual(['unread', 'unread'])
     expect(one.files.size).toBe(5)
     const two = await gatherFiles(source(names).fetchText, NOW, { known: one.files, maxFetches: 5 })
     expect(two.file.status).toBe('ok')
+    expect(two.file.missing).toBeUndefined()
     expect(two.file.alerts).toHaveLength(7)
   })
 

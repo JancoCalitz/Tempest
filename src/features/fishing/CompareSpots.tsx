@@ -8,6 +8,7 @@ import { EmptyState, LoadingState } from '../../components/States'
 import { WorkspaceMessage } from '../../components/WorkspaceMessage'
 import type { Place } from '../../types/weather'
 import { formatAge, relativeDay } from '../../utils/time'
+import { MissingWarnings } from '../alerts/MissingWarnings'
 import { PickerStatus, PlacePicker } from '../compare/PlacePicker'
 import { placeLabel } from '../search/place'
 import { SourceNote } from '../weather/SourceNote'
@@ -148,6 +149,9 @@ function Comparison({ places, onOpen }: { places: Place[]; onOpen: (place: Place
                 Try again
               </Button>
             </div>
+          )}
+          {saws.status === 'ready' && (
+            <MissingWarnings missing={saws.copy.missing} effect="They may cover these spots, and are not included below." />
           )}
           {inland.length > 0 && (
             <p className={page.note}>

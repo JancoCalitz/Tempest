@@ -39,11 +39,23 @@ export interface OfficialAlert {
   link: string
 }
 
+/** A warning the service lists but whose details could not be read. */
+export interface MissingWarning {
+  event: string
+  /** Province it is filed under; it can also cover neighbours. */
+  region: string | null
+  published: Date
+  link: string
+  /** "gone": the service has no such file. "unread": it could not be read this time. */
+  reason: 'gone' | 'unread'
+}
+
 /**
  * The answer from one official source that covers the place. `alerts` may be
- * empty. A place no connected source covers gets no outcomes at all, which
+ * empty; `missing` names listed warnings that could not be read, so an empty
+ * list with some missing is not "no warnings". A place no connected source covers gets no outcomes at all, which
  * the UI must say, never treat as "no warnings".
  */
 export type SourceOutcome =
-  | { source: WarningSource; status: 'ok'; alerts: OfficialAlert[]; retrievedAt: Date }
+  | { source: WarningSource; status: 'ok'; alerts: OfficialAlert[]; missing?: MissingWarning[]; retrievedAt: Date }
   | { source: WarningSource; status: 'error'; message: string }

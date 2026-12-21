@@ -38,14 +38,28 @@ export interface SawsAlert {
   link: string
 }
 
+/** A warning the feed lists whose own file could not be read. */
+export interface MissingFile {
+  /** Event name from the feed, e.g. "Severe Thunderstorms". */
+  event: string
+  /** Province the file is named after; null when the name does not say. The warning can also cover its neighbours. */
+  region: string | null
+  published: string
+  link: string
+  /** "gone": SAWS answers that the file does not exist. "unread": any other failure, or not read yet. */
+  reason: 'gone' | 'unread'
+}
+
 export interface SawsWarningsFile {
   version: 1
   feed: string
   /** When Tempest's scheduled run read the feed. */
   retrievedAt: string
-  status: 'ok' | 'error'
+  /** "partial": `alerts` holds what could be read and `missing` names the rest. */
+  status: 'ok' | 'partial' | 'error'
   message?: string
   alerts: SawsAlert[]
+  missing?: MissingFile[]
 }
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }
@@ -77,8 +91,25 @@ function isoDate(v: string | null): string | null {
   return Number.isNaN(d.getTime()) ? null : d.toISOString()
 }
 
-/** Warning files listed in the RSS feed, newest first, with their publication time. */
-export function parseFeed(xml: string): { link: string; published: Date }[] {
+/** Province codes seen at the start of SAWS file names. */
+const REGIONS: Record<string, string> = {
+  EC: 'Eastern Cape',
+  FS: 'Free State',
+  GP: 'Gauteng',
+  KZN: 'KwaZulu-Natal',
+  WC: 'Western Cape',
+}
+
+const regionOf = (link: string) => REGIONS[link.split('/').at(-1)!.split('_')[0]] ?? null
+
+export interface FeedItem {
+  link: string
+  published: Date
+  event: string
+}
+
+/** Warning files listed in the RSS feed, newest first, with their publication time and event. */
+export function parseFeed(xml: string): FeedItem[] {
   return all(xml, 'item')
     .flatMap((item) => {
       const link = first(item, 'link') ?? first(item, 'guid')
@@ -87,7 +118,7 @@ export function parseFeed(xml: string): { link: string; published: Date }[] {
       // Only SAWS's own warning documents, always over HTTPS.
       const url = link.replace(/^http:\/\//, 'https://')
       if (!/^https:\/\/www\.weathersa\.co\.za\/Documents\/Warnings\/[\w.-]+\.xml$/.test(url)) return []
-      return [{ link: url, published }]
+      return [{ link: url, published, event: first(item, 'title') ?? 'Unnamed warning' }]
     })
     .sort((a, b) => b.published.getTime() - a.published.getTime())
 }
@@ -185,7 +216,12 @@ export interface Gathered {
   changed: boolean
 }
 
-/** Reads the feed and the recent warning files. Never throws: a failure is recorded in the file. */
+/**
+ * Reads the feed and the recent warning files. Never throws. What can be read
+ * is reported even when some files cannot; those are named in `missing`, so a
+ * partial list is never taken for a complete one. It is an error only when the
+ * feed itself, or every file in it, cannot be read.
+ */
 export async function gatherFiles(fetchText: Fetch, now = new Date(), options: GatherOptions = {}): Promise<Gathered> {
   const base = { version: 1 as const, feed: SAWS_FEED_URL, retrievedAt: now.toISOString() }
   const files: ParsedFiles = new Map()
@@ -196,37 +232,50 @@ export async function gatherFiles(fetchText: Fetch, now = new Date(), options: G
     const items = parseFeed(await res.text())
     if (items.length === 0) throw new Error('the SAWS feed listed no warning files')
     const since = now.getTime() - LOOKBACK_DAYS * 86_400_000
-    const recent = [...new Set(items.filter((i) => i.published.getTime() >= since).map((i) => i.link))]
+    // The feed repeats some files: keep each once, with its newest listing.
+    const recent = new Map<string, FeedItem>()
+    for (const i of items) if (i.published.getTime() >= since && !recent.has(i.link)) recent.set(i.link, i)
 
     const toFetch: string[] = []
-    for (const link of recent) {
+    for (const link of recent.keys()) {
       if (options.known?.has(link)) files.set(link, options.known.get(link) ?? null)
       else toFetch.push(link)
     }
     const batch = toFetch.slice(0, options.maxFetches ?? toFetch.length)
-    const waiting = toFetch.length - batch.length
 
-    let failed = 0
+    const gone = new Set<string>()
     // A few at a time: polite to SAWS's server.
     for (let i = 0; i < batch.length; i += 4) {
       await Promise.all(
         batch.slice(i, i + 4).map(async (link) => {
           try {
             const r = await fetchText(link)
-            if (!r.ok) throw new Error(String(r.status))
+            if (r.status === 404 || r.status === 410) gone.add(link)
+            if (!r.ok) return
             files.set(link, parseCap(await r.text(), link))
             changed = true
           } catch {
-            failed++
+            // Not in `files`, so it is reported as missing below and tried again next time.
           }
         }),
       )
     }
-    // Missing files could hide a warning: say so rather than publish a partial list as complete.
-    if (failed > 0) throw new Error(`${failed} of ${recent.length} SAWS warning files could not be read`)
-    if (waiting > 0) throw new Error(`${waiting} SAWS warning files are still to be read; try again in a moment`)
-    const alerts = [...files.values()].filter((a): a is SawsAlert => a !== null)
-    return { file: { ...base, status: 'ok', alerts: current(alerts, now) }, files, changed }
+    const missing = [...recent.values()]
+      .filter((i) => !files.has(i.link))
+      .map((i): MissingFile => ({
+        event: i.event,
+        region: regionOf(i.link),
+        published: i.published.toISOString(),
+        link: i.link,
+        reason: gone.has(i.link) ? 'gone' : 'unread',
+      }))
+    const message = `${missing.length} of ${recent.size} SAWS warning files could not be read`
+    if (missing.length > 0 && files.size === 0) throw new Error(message)
+    const alerts = current([...files.values()].filter((a): a is SawsAlert => a !== null), now)
+    // A status of its own, so a reader that does not know `missing` reports a failure rather than a complete list.
+    const file: SawsWarningsFile =
+      missing.length > 0 ? { ...base, status: 'partial', message, alerts, missing } : { ...base, status: 'ok', alerts }
+    return { file, files, changed }
   } catch (err) {
     return {
       file: { ...base, status: 'error', message: err instanceof Error ? err.message : String(err), alerts: [] },

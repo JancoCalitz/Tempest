@@ -1,5 +1,5 @@
 import type { Place } from '../types/weather'
-import type { OfficialAlert, SourceOutcome, WarningSource, WarningSourceId } from '../types/warnings'
+import type { MissingWarning, OfficialAlert, SourceOutcome, WarningSource, WarningSourceId } from '../types/warnings'
 import { WeatherServiceError } from './openMeteo'
 import { abortError, withTimeout } from './http'
 
@@ -417,6 +417,8 @@ export function sawsUrl(): string {
 export interface SawsCopy {
   retrievedAt: Date
   alerts: SawsCopyAlert[]
+  /** Warnings SAWS lists that could not be read; empty when the list is complete. */
+  missing: MissingWarning[]
   /** Read live through the relay, or from the copy published with the site. */
   via: 'relay' | 'copy'
 }
@@ -445,13 +447,30 @@ const isRing = (r: unknown): r is number[][] =>
   r.length >= 4 &&
   r.every((p) => Array.isArray(p) && p.length === 2 && p.every((n) => typeof n === 'number' && Number.isFinite(n)))
 
+/** The named gaps in a partial copy. Throws when one is malformed: a gap must never go unmentioned. */
+function parseMissing(body: Json): MissingWarning[] {
+  if (body.status === 'ok') return []
+  const list = Array.isArray(body.missing) ? body.missing : []
+  const missing = list.filter(isObject).flatMap((m): MissingWarning[] => {
+    const event = text(m.event)
+    const published = date(m.published)
+    const link = text(m.link)
+    if (!event || !published || !link) return []
+    return [{ event, region: text(m.region), published, link, reason: m.reason === 'gone' ? 'gone' : 'unread' }]
+  })
+  if (missing.length === 0 || missing.length !== list.length) {
+    throw new WeatherServiceError('invalid-response', `${SAWS_COPY} could not be read.`)
+  }
+  return missing
+}
+
 /** Validates the published copy. A failed or stale copy is an error, never "no warnings". */
 export function parseSawsCopy(body: Json, now = new Date()): SawsCopy {
   const retrievedAt = date(body.retrievedAt)
   if (body.version !== 1 || !retrievedAt || !Array.isArray(body.alerts)) {
     throw new WeatherServiceError('invalid-response', `${SAWS_COPY} could not be read.`)
   }
-  if (body.status !== 'ok') {
+  if (body.status !== 'ok' && body.status !== 'partial') {
     const why = text(body.message)
     throw new WeatherServiceError('provider', `Tempest’s last check of SAWS failed${why ? ` (${why})` : ''}.`)
   }
@@ -487,7 +506,7 @@ export function parseSawsCopy(body: Json, now = new Date()): SawsCopy {
       },
     ]
   })
-  return { retrievedAt, alerts, via: 'copy' }
+  return { retrievedAt, alerts, missing: parseMissing(body), via: 'copy' }
 }
 
 /**
@@ -598,16 +617,14 @@ export async function fetchWarnings(place: Place, signal?: AbortSignal): Promise
 
   const known = Boolean(place.countryCode)
   const { lat, lon } = place
-  let sawsRetrieved: Date | null = null
+  let sawsCopy: SawsCopy | null = null
   const ask: Record<WarningSourceId, () => Promise<OfficialAlert[] | null>> = {
     nws: () => nws(lat, lon, signal),
     eccc: () => eccc(lat, lon, known, signal),
     dwd: () => dwd(lat, lon, known, signal),
     saws: async () => {
-      const copy = await fetchSawsCopy(signal)
-      // Report when SAWS was actually read, not when this page loaded the copy.
-      sawsRetrieved = copy.retrievedAt
-      return sawsAlertsAt(copy, lat, lon)
+      sawsCopy = await fetchSawsCopy(signal)
+      return sawsAlertsAt(sawsCopy, lat, lon)
     },
   }
 
@@ -618,7 +635,9 @@ export async function fetchWarnings(place: Place, signal?: AbortSignal): Promise
         const alerts = await ask[id]()
         if (!alerts) return null
         alerts.sort((a, b) => (b.issued?.getTime() ?? 0) - (a.issued?.getTime() ?? 0))
-        return { source, status: 'ok', alerts, retrievedAt: (id === 'saws' && sawsRetrieved) || new Date() }
+        // Report when SAWS was actually read, not when this page loaded the copy.
+        const copy = id === 'saws' ? sawsCopy : null
+        return { source, status: 'ok', alerts, missing: copy?.missing ?? [], retrievedAt: copy?.retrievedAt ?? new Date() }
       } catch (err) {
         if (signal?.aborted) throw err
         const message =
@@ -628,7 +647,8 @@ export async function fetchWarnings(place: Place, signal?: AbortSignal): Promise
     }),
   )
   const value = settled.filter((o): o is SourceOutcome => o !== null)
-  // Failures are not cached, so a retry asks again.
-  if (value.every((o) => o.status === 'ok')) cache.set(key, { value, expires: Date.now() + CACHE_MS })
+  // Failures and warnings that may be readable next time are not cached, so a retry asks again.
+  const complete = value.every((o) => o.status === 'ok' && !o.missing?.some((m) => m.reason === 'unread'))
+  if (complete) cache.set(key, { value, expires: Date.now() + CACHE_MS })
   return value
 }

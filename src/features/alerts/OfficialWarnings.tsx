@@ -8,6 +8,7 @@ import type { Place } from '../../types/weather'
 import { formatAge, formatClock, formatDay, zoneAbbreviation } from '../../utils/time'
 import { useWarnings } from './useWarnings'
 import { mentionsHail } from './mentionsHail'
+import { MissingWarnings } from './MissingWarnings'
 import styles from './OfficialWarnings.module.css'
 
 interface OfficialWarningsProps {
@@ -59,7 +60,9 @@ export function OfficialWarnings({ place, timeZone, level = 'h4' }: OfficialWarn
   }
 
   // Nothing in force anywhere: one quiet line per source, the fine print folded away.
-  const quiet = state.outcomes.every((o) => o.status === 'ok' && o.alerts.every((a) => a.until && a.until <= now))
+  const quiet = state.outcomes.every(
+    (o) => o.status === 'ok' && !o.missing?.length && o.alerts.every((a) => a.until && a.until <= now),
+  )
   const disclaimer = (
     <p className={styles.note}>
       Tempest is not a warning authority. Always follow official warnings and local emergency guidance.
@@ -112,6 +115,7 @@ function SourceBlock({
   const { source } = outcome
   // Cached answers can outlive an alert: drop any whose stated end has passed.
   const alerts = outcome.status === 'ok' ? outcome.alerts.filter((a) => !a.until || a.until > now) : []
+  const missing = outcome.status === 'ok' ? (outcome.missing ?? []) : []
   return (
     <section className={styles.source} aria-label={`Warnings from ${source.authority}`}>
       {outcome.status === 'error' ? (
@@ -127,6 +131,10 @@ function SourceBlock({
             Try again
           </Button>
         </div>
+      ) : alerts.length === 0 && missing.length > 0 ? (
+        <p className={styles.none}>
+          None of the {source.authority} warnings Tempest could read cover this location.
+        </p>
       ) : alerts.length === 0 ? (
         <p className={styles.none}>
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true" focusable="false">
@@ -144,6 +152,7 @@ function SourceBlock({
           ))}
         </ul>
       )}
+      <MissingWarnings missing={missing} effect="They may cover this location." />
       <p className={styles.note}>
         Source:{' '}
         <a href={source.link} target="_blank" rel="noreferrer">

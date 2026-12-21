@@ -19,6 +19,7 @@ const { WarningAreas } = await import('./WarningAreas')
 const copy: SawsCopy = {
   retrievedAt: new Date(Date.now() - 10 * 60_000),
   via: 'copy' as const,
+  missing: [],
   alerts: [
     {
       id: 'a',
@@ -77,6 +78,16 @@ describe('WarningAreas', () => {
     expect(await screen.findByText('Severe Thunderstorms · Warning Level 5')).toBeInTheDocument()
     expect(screen.getByRole('switch', { name: 'SAWS warning areas' })).toHaveAccessibleDescription('1 in force')
     expect(screen.getByText(/SAWS read 10 min ago/)).toBeInTheDocument()
+  })
+
+  it('says which warnings are missing from the map', async () => {
+    const missing = [{ event: 'Damaging Winds', region: null, published: new Date(), link: 'a', reason: 'unread' as const }]
+    api.fetchSawsCopy.mockResolvedValue({ ...copy, missing })
+    const user = setup()
+    await user.click(screen.getByRole('switch', { name: 'SAWS warning areas' }))
+    expect(await screen.findByText('Severe Thunderstorms · Warning Level 5')).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'SAWS warning areas' })).toHaveAccessibleDescription('1 in force, 1 missing')
+    expect(screen.getByText(/Damaging Winds, issued .*: could not be read just now/)).toBeInTheDocument()
   })
 
   it('says when the copy cannot be used, and retries', async () => {

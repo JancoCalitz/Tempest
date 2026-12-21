@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { UnitsProvider } from '../../app/units'
@@ -90,6 +90,25 @@ describe('OfficialWarnings', () => {
     api.fetchWarnings.mockResolvedValue([{ source: WARNING_SOURCES.nws, status: 'ok', alerts: [], retrievedAt: new Date() }])
     setup({ lat: 39.74, lon: -104.99, countryCode: 'US', origin: 'search' })
     expect(await screen.findByText('No active warnings from US National Weather Service for this location.')).toBeInTheDocument()
+  })
+
+  it('shows what could be read and names what could not, without claiming "no warnings"', async () => {
+    const missing = [
+      { event: 'Severe Thunderstorms', region: 'Gauteng', published: new Date('2026-12-13T07:20:00Z'), link: 'a', reason: 'gone' as const },
+    ]
+    const outcome = { source: WARNING_SOURCES.saws, status: 'ok' as const, missing, retrievedAt: new Date() }
+    api.fetchWarnings.mockResolvedValue([{ ...outcome, alerts: [] }])
+    setup()
+    expect(await screen.findByText('1 SAWS warning can’t be shown.')).toBeInTheDocument()
+    expect(screen.getByRole('listitem')).toHaveTextContent('Severe Thunderstorms, Gauteng, issued Sun 13 Dec: details missing at SAWS')
+    expect(screen.getByText(/can also cover its neighbours/)).toBeInTheDocument()
+    expect(screen.queryByText(/No active warnings/)).not.toBeInTheDocument()
+
+    cleanup()
+    api.fetchWarnings.mockResolvedValue([{ ...outcome, alerts: [{ ...frost, source: 'saws', event: 'Damaging Winds' }] }])
+    setup()
+    expect(await screen.findByRole('heading', { name: 'Damaging Winds' })).toBeInTheDocument()
+    expect(screen.getByText('1 SAWS warning can’t be shown.')).toBeInTheDocument()
   })
 
   it('hides an alert whose stated end has passed', async () => {

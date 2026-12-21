@@ -312,6 +312,18 @@ describe('SAWS (Tempest’s published copy)', () => {
     )
   })
 
+  it('keeps a partial copy and what is missing from it', () => {
+    const gap = { event: 'Damaging Winds', region: 'Western Cape', published: '2026-12-13T08:00:00Z', link: 'https://x/a.xml', reason: 'gone' }
+    const parsed = parseSawsCopy(copy({ status: 'partial', missing: [gap] }), NOW)
+    expect(parsed.alerts).toHaveLength(1)
+    expect(parsed.missing).toEqual([{ ...gap, published: new Date(gap.published) }])
+    expect(parseSawsCopy(copy(), NOW).missing).toEqual([])
+    // A gap that cannot be named must not pass for a complete list.
+    for (const missing of [undefined, [], [gap, { event: 'x' }]]) {
+      expect(() => parseSawsCopy(copy({ status: 'partial', missing }), NOW)).toThrow('could not be read')
+    }
+  })
+
   it('reports a copy too old to trust', () => {
     const old = new Date(NOW.getTime() - SAWS_MAX_AGE_MS - 3_600_000).toISOString()
     expect(() => parseSawsCopy(copy({ retrievedAt: old }), NOW)).toThrow(/3 hours old, so it may be missing new warnings/)

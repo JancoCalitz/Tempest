@@ -18,5 +18,7 @@ const file = await gather(fetchText)
 mkdirSync(dirname(out), { recursive: true })
 writeFileSync(out, JSON.stringify(file))
 console.log(
-  file.status === 'ok' ? `SAWS: ${file.alerts.length} current warnings` : `SAWS: could not read the feed (${file.message})`,
+  file.status === 'error'
+    ? `SAWS: could not read the feed (${file.message})`
+    : `SAWS: ${file.alerts.length} current warnings${file.message ? `; ${file.message}` : ''}`,
 )

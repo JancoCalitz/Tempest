@@ -39,7 +39,7 @@ export interface Deps {
 export const ALLOWED_ORIGINS = ['https://jancocalitz.github.io', 'http://localhost:5173', 'http://localhost:4173']
 export const PATH = '/saws-warnings.json'
 export const FILES_KEY = 'saws-files-v1'
-/** Seconds an answer is reused: a successful read, and a failed one (so a SAWS outage is not hammered). */
+/** Seconds an answer is reused: a finished read, and one worth retrying soon (so a SAWS outage is not hammered). */
 export const FRESH_SECONDS = 120
 export const RETRY_SECONDS = 30
 /** New warning files read per request; a backlog is finished over the next requests. */
@@ -98,7 +98,9 @@ export async function handle(request: Request, env: Env, deps: Deps): Promise<Re
     }
   }
 
-  const seconds = file.status === 'ok' ? FRESH_SECONDS : RETRY_SECONDS
+  // Files SAWS says do not exist are not worth an early retry; other failures are.
+  const retrySoon = file.status === 'error' || file.missing?.some((m) => m.reason === 'unread')
+  const seconds = retrySoon ? RETRY_SECONDS : FRESH_SECONDS
   const response = new Response(JSON.stringify(file), {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
