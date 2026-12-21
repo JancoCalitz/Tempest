@@ -13,6 +13,7 @@ export function placeHash(route: Route, place: Place): string {
     if (place.region) p.set('region', place.region)
     if (place.country) p.set('country', place.country)
     if (place.countryCode) p.set('cc', place.countryCode)
+    if (place.detail) p.set('detail', place.detail)
   }
   return `${routeHref(route)}?${p}`
 }
@@ -35,5 +36,6 @@ export function placeFromHash(hash: string): Place | null {
     country: p.get('country'),
     countryCode: p.get('cc'),
     origin: name ? 'search' : 'globe',
+    detail: p.get('detail'),
   })
 }

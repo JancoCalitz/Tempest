@@ -6,6 +6,8 @@ import { normalizeLon } from '../../utils/geo'
 export const REGION_HEIGHT = 6_000_000
 /** Camera height (m) over a searched place: the town and the land and sea around it fill the view. */
 export const PLACE_HEIGHT = 40_000
+/** Closer for finer search results: a suburb, or a street and the blocks around it. */
+export const DETAIL_HEIGHT = { suburb: 12_000, address: 3_000 }
 
 /**
  * What the globe is showing around the selected place, which sets how close the camera should come:
@@ -36,16 +38,18 @@ export function gridBox(lat: number, lon: number, margin = 1): GeoBounds {
 }
 
 /**
- * Height to fly to when a point is selected, never pulling back out if the user is already closer.
- * A place found by search, link or location goes down to town scale; a point picked on the globe
- * only comes in to regional scale, so a tap doesn't suddenly plunge the view.
+ * Height to fly to when a point is selected. A place found by search, link or location gets the
+ * height that suits it, from a whole town down to one street. A point picked on the globe only
+ * comes in to regional scale, and never pulls back out, so a tap doesn't suddenly plunge the view.
  */
 export function selectionHeight(
   currentHeight: number,
   origin?: 'search' | 'globe' | 'device',
   focus: Exclude<GlobeFocus, 'grid'> = 'place',
+  detail?: 'suburb' | 'address',
 ): number {
-  return Math.min(currentHeight, origin === 'globe' ? REGION_HEIGHT : FOCUS_HEIGHT[focus])
+  if (origin === 'globe') return Math.min(currentHeight, REGION_HEIGHT)
+  return focus === 'place' && detail ? DETAIL_HEIGHT[detail] : FOCUS_HEIGHT[focus]
 }
 
 export function prefersReducedMotion(): boolean {
@@ -64,13 +68,25 @@ export function flightDuration(fromHeight = 0, toHeight = 0): number {
 }
 
 /** Closest and farthest the camera may get (m above the ellipsoid). */
-export const MIN_HEIGHT = 25_000
+export const MIN_HEIGHT = 1_000
+/** With a layer or warning areas on: they float up to 1.5 km up, and show nothing finer than this. */
+export const LAYER_MIN_HEIGHT = 25_000
 export const MAX_HEIGHT = 40_000_000
 
+/**
+ * Height (m) to float markers at. Far out they need clearance from the globe's coarse mesh; close in
+ * they must sit near the ground, or they drift off their spot as the view moves.
+ */
+export function markerHeight(cameraHeight: number, layered = false): number {
+  // Above any layer, so a filled cell never hides them.
+  if (layered) return 2_500
+  return Math.min(2_500, Math.max(10, cameraHeight * 0.01))
+}
+
 /** Height after one zoom step (buttons and +/− keys), within the allowed range. */
-export function zoomStepHeight(height: number, direction: 'in' | 'out'): number {
+export function zoomStepHeight(height: number, direction: 'in' | 'out', min = MIN_HEIGHT): number {
   const next = direction === 'in' ? height * 0.5 : height * 2
-  return Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, next))
+  return Math.min(MAX_HEIGHT, Math.max(min, next))
 }
 
 /**
@@ -78,5 +94,5 @@ export function zoomStepHeight(height: number, direction: 'in' | 'out'): number 
  * press moves the view by a similar on-screen distance at any zoom level.
  */
 export function rotationStep(height: number): number {
-  return Math.min(0.3, Math.max(0.0005, (height / 6_371_000) * 0.08))
+  return Math.min(0.3, Math.max(0.00001, (height / 6_371_000) * 0.08))
 }

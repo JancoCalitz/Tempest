@@ -44,8 +44,10 @@ import {
   MAX_HEIGHT,
   MIN_HEIGHT,
   FOCUS_HEIGHT,
+  LAYER_MIN_HEIGHT,
   flightDuration,
   gridBox,
+  markerHeight,
   prefersReducedMotion,
   rotationStep,
   selectionHeight,
@@ -58,7 +60,7 @@ import styles from './CesiumGlobe.module.css'
 export interface CesiumGlobeProps {
   onImageryStatus: (status: ImageryStatus) => void
   /** `origin` decides how far the camera comes in: close for a search, regional for a globe tap. */
-  selected: (GeoPoint & { origin?: 'search' | 'globe' | 'device' }) | null
+  selected: (GeoPoint & { origin?: 'search' | 'globe' | 'device'; detail?: 'suburb' | 'address' }) | null
   /** What is shown around the selection, which sets how close is still useful. */
   focus?: GlobeFocus
   onSelect: (point: GeoPoint) => void
@@ -83,9 +85,6 @@ const WARNING = Color.fromCssColorString('#ef7a62')
 
 /** The overlay floats just above the ellipsoid so they never z-fight with imagery. */
 const OVERLAY_HEIGHT = 1_000
-/** Markers sit above the overlay so a filled cell never hides them; the selection on top. */
-const MARKER_HEIGHT = 2_500
-const SAVED_HEIGHT = 2_000
 /** Warning areas float just above the layer overlay. */
 const WARNING_HEIGHT = 1_500
 
@@ -193,6 +192,9 @@ export default function CesiumGlobe({
   const warningRef = useRef<Primitive[]>([])
   /** The place and focus the camera last flew for, so only a change moves it. */
   const flownRef = useRef<{ place: string; focus: GlobeFocus } | null>(null)
+  /** Height the markers now float at, and whether a layer or warning areas are under them. */
+  const markerHeightRef = useRef(markerHeight(MAX_HEIGHT))
+  const layeredRef = useRef(false)
   // Latest callbacks without re-creating the widget when they change.
   const statusRef = useRef(onImageryStatus)
   const selectRef = useRef(onSelect)
@@ -276,6 +278,20 @@ export default function CesiumGlobe({
     }, ScreenSpaceEventType.LEFT_CLICK)
 
     widgetRef.current = widget
+
+    // Markers come down with the camera, so they stay on their spot at street level.
+    scene.preRender.addEventListener(() => {
+      const height = markerHeight(camera.positionCartographic.height, layeredRef.current)
+      if (Math.abs(height / markerHeightRef.current - 1) < 0.05) return
+      markerHeightRef.current = height
+      const lift = (p: PointPrimitive, h: number) => {
+        const c = Cartographic.fromCartesian(p.position)
+        p.position = Cartesian3.fromRadians(c.longitude, c.latitude, h)
+      }
+      if (markerRef.current?.show) lift(markerRef.current, height)
+      const others = savedRef.current
+      if (others) for (let i = 0; i < others.length; i++) lift(others.get(i), height * 0.8)
+    })
 
     // Keep the terminator current while the page is open.
     const tick = window.setInterval(() => {
@@ -439,7 +455,7 @@ export default function CesiumGlobe({
     points.removeAll()
     for (const p of saved) {
       points.add({
-        position: Cartesian3.fromDegrees(p.lon, p.lat, SAVED_HEIGHT),
+        position: Cartesian3.fromDegrees(p.lon, p.lat, markerHeightRef.current * 0.8),
         pixelSize: 7,
         color: SAVED,
         outlineColor: INK,
@@ -448,6 +464,21 @@ export default function CesiumGlobe({
     }
     widget.scene.requestRender()
   }, [saved])
+
+  // Layers show nothing finer than a city, and float above street level: keep the camera over them.
+  const layered = focus !== 'place' || !!warningAreas?.length
+  useEffect(() => {
+    layeredRef.current = layered
+    const widget = widgetRef.current
+    if (!widget) return
+    const { camera, scene } = widget
+    scene.screenSpaceCameraController.minimumZoomDistance = layered ? LAYER_MIN_HEIGHT : MIN_HEIGHT
+    const here = camera.positionCartographic
+    if (layered && here.height < LAYER_MIN_HEIGHT) {
+      camera.flyTo({ destination: Cartesian3.fromRadians(here.longitude, here.latitude, LAYER_MIN_HEIGHT), duration: flightDuration() })
+    }
+    scene.requestRender()
+  }, [layered])
 
   // Reflect the selection: move the marker, and fly the camera to it, as close as what is shown is useful.
   useEffect(() => {
@@ -460,7 +491,7 @@ export default function CesiumGlobe({
       widget.scene.requestRender()
       return
     }
-    marker.position = Cartesian3.fromDegrees(selected.lon, selected.lat, MARKER_HEIGHT)
+    marker.position = Cartesian3.fromDegrees(selected.lon, selected.lat, markerHeightRef.current)
     marker.show = true
     widget.scene.requestRender()
 
@@ -485,7 +516,7 @@ export default function CesiumGlobe({
       return
     }
     // A new place comes in close; a new layer over the same place only pulls out if the view is too close for it.
-    const to = moved ? selectionHeight(from, selected.origin, focus) : Math.max(from, FOCUS_HEIGHT[focus])
+    const to = moved ? selectionHeight(from, selected.origin, focus, selected.detail) : Math.max(from, FOCUS_HEIGHT[focus])
     if (!moved && to === from) return
     camera.flyTo({ destination: Cartesian3.fromDegrees(selected.lon, selected.lat, to), duration: flightDuration(from, to) })
   }, [selected, focus])
@@ -499,7 +530,7 @@ export default function CesiumGlobe({
       destination: Cartesian3.fromRadians(
         here.longitude,
         here.latitude,
-        zoomStepHeight(here.height, direction),
+        zoomStepHeight(here.height, direction, layered ? LAYER_MIN_HEIGHT : MIN_HEIGHT),
       ),
       orientation: { heading: camera.heading, pitch: camera.pitch, roll: camera.roll },
       duration: prefersReducedMotion() ? 0 : 0.4,
