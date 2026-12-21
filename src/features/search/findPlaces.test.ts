@@ -14,6 +14,16 @@ describe('mergePlaces', () => {
     expect(out.map((x) => x.region)).toEqual(['Western Cape', 'Atlantis, Western Cape'])
   })
 
+  it('learns from the map that a listed town is really a suburb', () => {
+    const [first, ...rest] = mergePlaces(
+      'Sea Point',
+      [p('Sea Point', 'Western Cape', -33.917, 18.392)],
+      [{ ...p('Sea Point', 'Cape Town, Western Cape', -33.917, 18.391), detail: 'suburb' }],
+    )
+    expect(first).toMatchObject({ region: 'Western Cape', detail: 'suburb' })
+    expect(rest).toEqual([])
+  })
+
   it('prefers the selected country, for towns and then suburbs of that name', () => {
     const at = (name: string, region: string, countryCode: string, lat: number): Place => ({ ...p(name, region, lat, 1), countryCode })
     const out = mergePlaces(
