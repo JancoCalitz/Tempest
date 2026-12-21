@@ -122,7 +122,7 @@ async function oneHour(hours: HTMLElement) {
   await userEvent.click(within(hours).getByRole('radio', { name: '1 h' }))
 }
 
-const copy = (alerts: SawsCopy['alerts'] = []): SawsCopy => ({ retrievedAt: new Date(NOW), alerts, via: 'copy' })
+const copy = (alerts: SawsCopy['alerts'] = []): SawsCopy => ({ retrievedAt: new Date(NOW), alerts, missing: [], via: 'copy' })
 /** A marine area around False Bay, like SAWS's "M_" zones. */
 const FALSE_BAY: number[][] = [
   [18.3, -34.0],
@@ -295,6 +295,16 @@ describe('Fishing page', () => {
     const tides = await screen.findByRole('region', { name: /Tides/ })
     expect(within(tides).getAllByText('High').length).toBeGreaterThan(0)
     expect(within(tides).getByRole('link', { name: 'SA Navy Hydrographic Office' })).toBeInTheDocument()
+  })
+
+  it('names SAWS warnings that could not be read instead of giving the all-clear', async () => {
+    const missing = [{ event: 'Damaging Waves', region: 'Western Cape', published: new Date(NOW), link: 'a', reason: 'gone' as const }]
+    api.fetchSawsCopy.mockResolvedValue({ ...copy(), missing })
+    await setup()
+    const warnings = await screen.findByRole('region', { name: 'Official warnings' })
+    expect(await within(warnings).findByText('1 SAWS warning can’t be shown.')).toBeInTheDocument()
+    expect(within(warnings).getByText(/not counted against your limits/)).toBeInTheDocument()
+    expect(within(warnings).queryByText(/No SAWS warning covers/)).not.toBeInTheDocument()
   })
 
   it('answers first: day blocks, a one-line warnings check and the limits folded into one line', async () => {

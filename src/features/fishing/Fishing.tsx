@@ -12,7 +12,7 @@ import { fetchMarine, fetchSecondOpinion } from '../../services/marine'
 import { WeatherServiceError } from '../../services/openMeteo'
 import { WARNING_SOURCES, fetchSawsCopy } from '../../services/warnings'
 import type { MarineForecast, MarineHour, SecondOpinion, SecondOpinionHour } from '../../types/marine'
-import type { OfficialAlert } from '../../types/warnings'
+import type { MissingWarning, OfficialAlert } from '../../types/warnings'
 import type { Forecast, Place } from '../../types/weather'
 import { formatLatLon } from '../../utils/geo'
 import { dayKey, formatAge, formatClock, formatHour, relativeDay } from '../../utils/time'
@@ -27,6 +27,7 @@ import {
   formatWind,
   type UnitPreferences,
 } from '../../utils/units'
+import { MissingWarnings } from '../alerts/MissingWarnings'
 import { SaveToggle } from '../places/SaveToggle'
 import { ShareLink } from '../places/ShareLink'
 import { placeLabel, placeSubtitle } from '../search/place'
@@ -156,7 +157,9 @@ function useSecondOpinion(lat: number, lon: number, attempt: number): Load<Secon
   return result?.key === key ? result.state : { status: 'loading' }
 }
 
-type WarningsLoad = { status: 'uncovered' } | Load<{ alerts: OfficialAlert[]; retrievedAt: Date; via: 'relay' | 'copy' }>
+type WarningsLoad =
+  | { status: 'uncovered' }
+  | Load<{ alerts: OfficialAlert[]; missing: MissingWarning[]; retrievedAt: Date; via: 'relay' | 'copy' }>
 
 /** SAWS warnings covering the place or its sea point (marine areas reach offshore). */
 function useSawsWarnings(place: Place, seaPoint: { lat: number; lon: number } | null, attempt: number): WarningsLoad {
@@ -173,7 +176,8 @@ function useSawsWarnings(place: Place, seaPoint: { lat: number; lon: number } | 
       (copy) => {
         const sea = seaLat !== null && seaLon !== null ? { lat: seaLat, lon: seaLon } : null
         const alerts = spotAlerts(copy, { lat, lon }, sea)
-        setResult({ key, state: { status: 'ready', data: { alerts, retrievedAt: copy.retrievedAt, via: copy.via } } })
+        const { missing, retrievedAt, via } = copy
+        setResult({ key, state: { status: 'ready', data: { alerts, missing, retrievedAt, via } } })
       },
       (err: unknown) => {
         if (controller.signal.aborted) return
@@ -556,8 +560,8 @@ function MarineWarnings({
       />
     )
   }
-  const { alerts, retrievedAt, via } = state.data
-  if (alerts.length === 0) {
+  const { alerts, missing, retrievedAt, via } = state.data
+  if (alerts.length === 0 && missing.length === 0) {
     return (
       <p className={styles.clear}>
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true" focusable="false">
@@ -580,7 +584,9 @@ function MarineWarnings({
   return (
     <div className={styles.warnings}>
       {alerts.length === 0 ? (
-        <p className={styles.none}>No SAWS warning covers this place or its sea forecast point.</p>
+        <p className={styles.none}>
+          None of the SAWS warnings Tempest could read cover this place or its sea forecast point.
+        </p>
       ) : (
         <ul className={styles.alerts}>
           {alerts.map((a) => (
@@ -600,6 +606,7 @@ function MarineWarnings({
           ))}
         </ul>
       )}
+      <MissingWarnings missing={missing} effect="They may cover this place, and are not counted against your limits." />
       <p className={styles.note}>
         {via === 'relay' ? (
           <>From the {WARNING_SOURCES.saws.authority}, read {formatAge(retrievedAt)}. </>

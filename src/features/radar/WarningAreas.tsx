@@ -4,6 +4,7 @@ import { Button } from '../../components/Button'
 import { Section } from '../../components/Section'
 import { WARNING_SOURCES } from '../../services/warnings'
 import { formatAge } from '../../utils/time'
+import { MissingWarnings } from '../alerts/MissingWarnings'
 import { useLayers } from '../layers/layersContext'
 import styles from './Radar.module.css'
 
@@ -20,8 +21,9 @@ export function WarningAreas() {
   else if (warningAreas.status === 'loading') status = 'Loading…'
   else if (warningAreas.status === 'error') status = 'Unavailable'
   else {
-    const n = warningAreas.copy.alerts.length
-    status = n === 0 ? 'None in force' : `${n} in force`
+    const { alerts, missing } = warningAreas.copy
+    status = alerts.length > 0 ? `${alerts.length} in force` : missing.length > 0 ? 'None readable in force' : 'None in force'
+    if (missing.length > 0) status += `, ${missing.length} missing`
   }
 
   return (
@@ -70,6 +72,7 @@ export function WarningAreas() {
               ))}
             </ul>
           )}
+          <MissingWarnings missing={warningAreas.copy.missing} effect="They are not outlined on the globe." />
           <p className={styles.small}>
             Outlined in coral on the globe. Select a place to see the full warning for it on Explore.
           </p>

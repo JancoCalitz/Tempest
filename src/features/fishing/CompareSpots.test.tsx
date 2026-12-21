@@ -92,7 +92,7 @@ beforeEach(() => {
     if (lat === PRETORIA.lat) return { ...marine(lat), seaPoint: null, hours: [] }
     return marine(lat, lat === WITSAND.lat ? (i) => i >= 10 && i < 24 : (i) => i >= 24)
   })
-  api.fetchSawsCopy.mockReset().mockResolvedValue({ retrievedAt: new Date(NOW), alerts: [], via: 'relay' })
+  api.fetchSawsCopy.mockReset().mockResolvedValue({ retrievedAt: new Date(NOW), alerts: [], missing: [], via: 'relay' })
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(NOW))
 })
@@ -160,10 +160,20 @@ describe('CompareSpots', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('not included below')
   })
 
+  it('names SAWS warnings that could not be read', async () => {
+    const missing = [{ event: 'Damaging Waves', region: 'Western Cape', published: new Date(NOW - H), link: 'a', reason: 'gone' as const }]
+    api.fetchSawsCopy.mockResolvedValue({ retrievedAt: new Date(NOW), alerts: [], missing, via: 'relay' })
+    setup(WITSAND, STRUISBAAI)
+    expect(await screen.findByText('1 SAWS warning can’t be shown.')).toBeInTheDocument()
+    expect(screen.getByText(/Damaging Waves, Western Cape/)).toBeInTheDocument()
+    expect(screen.getByText(/not included below/)).toBeInTheDocument()
+  })
+
   it('counts a SAWS marine warning at the spot it covers', async () => {
     api.fetchSawsCopy.mockResolvedValue({
       retrievedAt: new Date(NOW),
       via: 'relay',
+      missing: [],
       alerts: [
         {
           id: 'w1',

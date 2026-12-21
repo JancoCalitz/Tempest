@@ -115,6 +115,25 @@ describe('SAWS relay', () => {
     expect(res.headers.get('Cache-Control')).toMatch(/s-maxage=30/)
   })
 
+  it('answers with what it can read, and tries the missing files again', async () => {
+    const kv = memoryKv()
+    const names = ['A.xml', 'GP_B.xml']
+    const broken = (status: number) => async (url: string) =>
+      url === link('GP_B.xml') ? new Response('', { status }) : new Response(url === SAWS_FEED_URL ? feed(names) : cap(url))
+    const gone = await handle(get(), { SAWS: kv }, { fetch: broken(404), now: () => NOW })
+    expect(await json(gone)).toMatchObject({ status: 'partial', alerts: [{}], missing: [{ region: 'Gauteng', reason: 'gone' }] })
+    expect(gone.headers.get('Cache-Control')).toMatch(/s-maxage=120/)
+    const failed = await handle(get(), { SAWS: kv }, { fetch: broken(503), now: () => NOW })
+    expect(failed.headers.get('Cache-Control')).toMatch(/s-maxage=30/)
+    // Only the first request read anything new.
+    expect(kv.puts).toBe(1)
+
+    const back = saws(names)
+    const res = await handle(get(), { SAWS: kv }, { fetch: back.fetch, now: () => NOW })
+    expect(back.requested).toEqual([SAWS_FEED_URL, link('GP_B.xml')])
+    expect(await json(res)).toMatchObject({ status: 'ok', alerts: [{}, {}] })
+  })
+
   it('still works when the stored files are unreadable', async () => {
     const kv = memoryKv()
     kv.data.set(FILES_KEY, '{broken')
