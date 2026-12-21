@@ -43,13 +43,15 @@ export function mergePlaces(query: string, towns: Place[], addresses: Place[], c
   const all = [...local, ...homely, ...lead, ...addresses, ...towns.filter((t) => !lead.includes(t))]
   const kept: Place[] = []
   for (const p of all) {
-    const repeat = kept.some(
+    const repeat = kept.findIndex(
       (k) =>
         fold(k.name) === fold(p.name) &&
         ((k.region === p.region && k.country === p.country) ||
           (Math.abs(k.lat - p.lat) < SAME_PLACE && Math.abs(k.lon - p.lon) < SAME_PLACE)),
     )
-    if (!repeat) kept.push(p)
+    if (repeat < 0) kept.push(p)
+    // The town list does not say which of its places are suburbs; the map does.
+    else if (p.detail === 'suburb' && !kept[repeat].detail) kept[repeat] = { ...kept[repeat], detail: 'suburb' }
   }
   return kept.slice(0, MAX_RESULTS)
 }
