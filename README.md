@@ -8,7 +8,7 @@ It is a personal, non-commercial project under active development. See [TEMPEST_
 
 ## Stack
 
-React · TypeScript · Vite · CSS Modules · CesiumJS · Apache ECharts · Vitest · oxlint. Weather data and place search come from Open-Meteo; observed rain, lightning and satellite imagery from LibreWXR.
+React · TypeScript · Vite · CSS Modules · CesiumJS · Apache ECharts · Vitest · oxlint. Weather data and town search come from Open-Meteo; suburb, street and address search from Photon (OpenStreetMap); observed rain, lightning and satellite imagery from LibreWXR.
 
 ECharts is loaded only when a chart is first shown (a separate ~190 KB gzipped chunk), and only the line and bar charts are bundled.
 
@@ -54,7 +54,7 @@ If a token is ever exposed beyond that, revoke it in the dashboard and create a 
 
 ## Using the globe
 
-Searching for a place, opening a shared link or using your location flies the camera to it, as close as what is shown still has detail: about 40 km above the town with no layer on, 400 km with rain now, 1,000 km with satellite cloud, and the whole forecast block filling the screen with a forecast layer (its cells are 1°, about 100 km, apart). Turning a layer on while zoomed in moves out to match. Clicking a point on the globe only brings a distant view in to regional scale, and never pulls a closer view back out. **Reset view** returns to the whole globe.
+Searching for a place, opening a shared link or using your location flies the camera to it, as close as what is shown still has detail: with no layer on, about 40 km above a town, 12 km above a suburb and 3 km above a street or address; 400 km with rain now, 1,000 km with satellite cloud, and the whole forecast block filling the screen with a forecast layer (its cells are 1°, about 100 km, apart). Turning a layer on while zoomed in moves out to match. Clicking a point on the globe only brings a distant view in to regional scale, and never pulls a closer view back out. **Reset view** returns to the whole globe.
 
 | Input | Action |
 |---|---|
@@ -76,7 +76,7 @@ On phones the details open as a sheet over the globe. Tap or drag its handle to 
 ## Forecasts, saved places and comparisons
 
 - **Forecasts → This place** reads from the top down: official warnings, the current hour, the next 48 hours as a grid (1 h or 3 h columns), then one row per day for 16 days. Hourly and daily charts, model signals and hail risk follow. In the 3 h view the first column runs from the current hour to the next three-hour mark; rain is the total of the hours in the column and rain chance is the highest of them; if any hour is missing, so is the value. Charts show one variable at a time, never use two y-axes, and each has a written summary for screen readers. Days 8–16 are marked as lower confidence.
-- **Search** offers *Use my location* and your saved places before you type, in every section. The last place you selected is still selected on your next visit.
+- **Search** finds towns (Open-Meteo) and suburbs, streets, addresses and landmarks ([Photon](https://photon.komoot.io/), over OpenStreetMap), preferring those near the selected place. OpenStreetMap lacks many South African house numbers: when a number is missing, the street is offered and the list says so. Photon is a free service with no promise that it is up; without it, towns can still be found. It offers *Use my location* and your saved places before you type, in every section. The last place you selected is still selected on your next visit.
 - **Share link** (on Explore, Forecasts and Fishing) opens the same section at the same place: the share sheet on phones, the clipboard elsewhere.
 - On phones, the charts, hail risk and model signals start closed. Model signals stay open when a rule is met.
 - **Save place** (on Explore, Forecasts or Fishing) keeps a place in this browser's localStorage, up to 12. Nothing is synced or sent anywhere. Saved places appear in the Explore panel and as grey markers on the globe.
@@ -221,10 +221,10 @@ Tempest has a web app manifest and a small service worker (written for this proj
 
 Tempest has no accounts, no server of its own and no analytics or tracking.
 
-- Your browser sends search text and selected coordinates directly to Open-Meteo for place search and weather data, and the coordinates to the US, Canadian or German weather service when Tempest checks warnings for a place they might cover. South African warnings come from Tempest's own relay on Cloudflare (or its copy on GitHub Pages), which return every warning in force, so no coordinates are sent for them. Those services see your IP address, as with any website.
+- Your browser sends search text and selected coordinates directly to Open-Meteo for place search and weather data. Search text also goes to Photon (run by komoot), with the selected place rounded to 0.1° (about 10 km) so nearby streets come first. Your browser sends the coordinates to the US, Canadian or German weather service when Tempest checks warnings for a place they might cover. South African warnings come from Tempest's own relay on Cloudflare (or its copy on GitHub Pages), which return every warning in force, so no coordinates are sent for them. Those services see your IP address, as with any website.
 - Globe imagery is loaded from Cesium ion when a token is configured. The rain-now and satellite layers load map tiles from LibreWXR for the area in view; your selected place is not sent.
 - "Use my location" asks the browser for permission, and only when chosen. The position is rounded to about 1 km and then used like any other selected place.
-- Share links carry the place's name and coordinates after the `#`, which browsers do not send to the host.
+- Share links carry the place's name and coordinates after the `#`, which browsers do not send to the host. A link to an address shows that address.
 - Units, the last selected place, saved places, display settings, fishing limits, the spots you compare and loaded climate normals are stored in this browser's localStorage only. Clearing site data removes them.
 
 ## Browser support and testing
@@ -271,5 +271,7 @@ One-time setup: GitHub → Settings → Pages → Build and deployment → Sourc
 ## Data and attribution
 
 The globe is rendered with [CesiumJS](https://cesium.com/platform/cesiumjs/) (Apache 2.0). Imagery credits are shown on the globe as each provider requires; Natural Earth imagery is public domain.
+
+Suburbs, streets and addresses in the place search are © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL), found through [Photon](https://photon.komoot.io/).
 
 Weather data is provided by [Open-Meteo.com](https://open-meteo.com/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Tempest is not a warning authority — always follow your national meteorological service and local emergency guidance.

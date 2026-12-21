@@ -1,4 +1,4 @@
-import { useCallback, useId, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { useSavedPlaces } from '../../app/savedPlacesContext'
 import { useSelection } from '../../app/selectionContext'
 import type { Place } from '../../types/weather'
@@ -36,7 +36,7 @@ export function SearchField({ floating = false, onChosen }: SearchFieldProps) {
   const [active, setActive] = useState(-1)
   // Nothing typed since the last choice: offer shortcuts instead of searching.
   const browsing = query.trim() === '' || query === selected?.name
-  const { state, retry } = usePlaceSearch(browsing ? '' : query)
+  const { state, retry } = usePlaceSearch(browsing ? '' : query, selected)
   const id = useId()
   const listId = `${id}-list`
 
@@ -49,12 +49,18 @@ export function SearchField({ floating = false, onChosen }: SearchFieldProps) {
   }, [select, onChosen])
   const { state: located, locate } = useLocate(choose)
 
-  const results = state.status === 'done' ? state.results : []
+  const results = state.status === 'done' ? state.results.places : []
   const options: Option[] = browsing
     ? [{ kind: 'locate' }, ...saved.map((place): Option => ({ kind: 'saved', place }))]
     : results.map((place): Option => ({ kind: 'result', place }))
   const showPopup = open && (browsing || state.status !== 'idle')
   const pick = (o: Option) => (o.kind === 'locate' ? locate() : choose(o.place))
+
+  // Keep the option reached with the arrow keys in view.
+  const listRef = useRef<HTMLUListElement>(null)
+  useEffect(() => {
+    if (active >= 0) listRef.current?.children[active]?.scrollIntoView?.({ block: 'nearest' })
+  }, [active])
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown' && options.length) {
@@ -86,7 +92,7 @@ export function SearchField({ floating = false, onChosen }: SearchFieldProps) {
         className={styles.input}
         type="search"
         role="combobox"
-        placeholder="Search places"
+        placeholder="Town, suburb or address"
         autoComplete="off"
         spellCheck={false}
         aria-autocomplete="list"
@@ -132,7 +138,12 @@ export function SearchField({ floating = false, onChosen }: SearchFieldProps) {
             No places match “{state.query}”.
           </p>
         )}
-        <ul id={listId} role="listbox" aria-label="Places" className={styles.list}>
+        {state.status === 'done' && state.results.note && (
+          <p className={styles.message} role="status">
+            {state.results.note}
+          </p>
+        )}
+        <ul ref={listRef} id={listId} role="listbox" aria-label="Places" className={styles.list}>
           {options.map((o, i) => (
             <li
               key={o.kind === 'locate' ? 'locate' : `${o.place.lat},${o.place.lon},${i}`}
@@ -162,6 +173,14 @@ export function SearchField({ floating = false, onChosen }: SearchFieldProps) {
             </li>
           ))}
         </ul>
+        {state.status === 'done' && state.results.pending && (
+          <p className={styles.credit} role="status">
+            Looking for streets and suburbs…
+          </p>
+        )}
+        {state.status === 'done' && state.results.osm && (
+          <p className={styles.credit}>Streets and suburbs © OpenStreetMap contributors</p>
+        )}
       </div>
     </div>
   )

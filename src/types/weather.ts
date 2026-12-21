@@ -20,6 +20,8 @@ export interface Place {
   timezone?: string
   /** Where the place came from: a search result, a point on the globe or the device's own position. */
   origin: 'search' | 'globe' | 'device'
+  /** How exact a search result is, when finer than a town: sets how close the globe comes. */
+  detail?: 'suburb' | 'address'
 }
 
 /** Where a dataset came from and when Tempest fetched it. */

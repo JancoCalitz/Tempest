@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FOCUS_HEIGHT, gridBox } from './camera'
+import { DETAIL_HEIGHT, FOCUS_HEIGHT, LAYER_MIN_HEIGHT, gridBox, markerHeight } from './camera'
 import { MAX_HEIGHT, MIN_HEIGHT, PLACE_HEIGHT, REGION_HEIGHT, flightDuration, rotationStep, selectionHeight, zoomStepHeight } from './camera'
 
 describe('selectionHeight', () => {
@@ -14,8 +14,23 @@ describe('selectionHeight', () => {
     expect(selectionHeight(120_000, 'globe')).toBe(120_000)
   })
 
-  it('keeps the current height when already closer', () => {
-    expect(selectionHeight(30_000, 'search')).toBe(30_000)
+  it('comes closer for a suburb and closer still for an address, but not under a layer', () => {
+    expect(selectionHeight(16_000_000, 'search', 'place', 'suburb')).toBe(DETAIL_HEIGHT.suburb)
+    expect(selectionHeight(16_000_000, 'search', 'place', 'address')).toBe(DETAIL_HEIGHT.address)
+    expect(selectionHeight(16_000_000, 'search', 'rain', 'address')).toBe(FOCUS_HEIGHT.rain)
+  })
+
+  it('pulls back out from a street to show the next town searched for', () => {
+    expect(selectionHeight(DETAIL_HEIGHT.address, 'search')).toBe(PLACE_HEIGHT)
+  })
+})
+
+describe('markerHeight', () => {
+  it('clears the globe from far out and sits near the ground close in', () => {
+    expect(markerHeight(16_000_000)).toBe(2_500)
+    expect(markerHeight(3_000)).toBe(30)
+    expect(markerHeight(0)).toBe(10)
+    expect(markerHeight(40_000, true)).toBe(2_500)
   })
 })
 
@@ -51,7 +66,8 @@ describe('zoomStepHeight', () => {
   })
 
   it('stays within the allowed range', () => {
-    expect(zoomStepHeight(30_000, 'in')).toBe(MIN_HEIGHT)
+    expect(zoomStepHeight(1_500, 'in')).toBe(MIN_HEIGHT)
+    expect(zoomStepHeight(30_000, 'in', LAYER_MIN_HEIGHT)).toBe(LAYER_MIN_HEIGHT)
     expect(zoomStepHeight(30_000_000, 'out')).toBe(MAX_HEIGHT)
   })
 })
@@ -60,6 +76,6 @@ describe('rotationStep', () => {
   it('scales with height and is bounded', () => {
     expect(rotationStep(1_000_000)).toBeLessThan(rotationStep(10_000_000))
     expect(rotationStep(100_000_000)).toBe(0.3)
-    expect(rotationStep(1)).toBe(0.0005)
+    expect(rotationStep(1)).toBe(0.00001)
   })
 })

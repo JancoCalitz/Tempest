@@ -35,6 +35,7 @@ export function toPlace(raw: unknown): Place | null {
     countryCode: text(r.countryCode),
     timezone: text(r.timezone),
     origin: r.origin === 'globe' || r.origin === 'device' ? r.origin : 'search',
+    ...((r.detail === 'suburb' || r.detail === 'address') && { detail: r.detail }),
   }
 }
 

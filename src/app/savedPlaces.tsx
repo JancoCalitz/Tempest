@@ -30,6 +30,7 @@ export function SavedPlacesProvider({ children }: { children: ReactNode }) {
         countryCode: place.countryCode,
         timezone: place.timezone,
         origin: place.origin,
+        ...(place.detail && { detail: place.detail }),
       }
       update((current) => (current.some((p) => placeKey(p) === placeKey(entry)) ? current : [...current, entry]))
       return true
